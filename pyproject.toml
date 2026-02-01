@@ -1,0 +1,85 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "genecode"
+version = "0.1.0"
+description = "企业级 AI 编程代理平台"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [
+    {name = "GeneCode Team"}
+]
+keywords = ["ai", "coding", "agent", "llm", "anthropic"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+dependencies = [
+    # Web 框架
+    "fastapi>=0.100.0",
+    "uvicorn>=0.23.0",
+
+    # LLM 集成
+    "anthropic>=0.18.0",
+    "langchain>=0.1.0",
+    "langgraph>=0.1.0",
+
+    # 数据验证
+    "pydantic>=2.0.0",
+    "pydantic-settings>=2.0.0",
+
+    # CLI
+    "typer>=0.9.0",
+    "rich>=13.0.0",
+
+    # 异步 I/O
+    "aiofiles>=23.0.0",
+
+    # 配置
+    "pyyaml>=6.0",
+
+    # 测试
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.21.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.21.0",
+    "pytest-cov>=4.0.0",
+    "black>=23.0.0",
+    "ruff>=0.1.0",
+    "mypy>=1.0.0",
+]
+
+[project.scripts]
+genecode = "genecode.client.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/genecode/genecode"
+Documentation = "https://github.com/genecode/genecode/docs"
+Repository = "https://github.com/genecode/genecode"
+
+[tool.setuptools]
+packages = ["genecode", "client"]
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
