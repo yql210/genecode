@@ -47,24 +47,24 @@ def clean_cache():
     """
     import genecode.config
     import genecode.session
-    import genecode.tool
+    import genecode.core.tool
 
     # 保存原始值
     original_config = getattr(genecode.config, '_config_cache', None)
     original_session = getattr(genecode.session, '_global_manager', None)
-    original_tool = getattr(genecode.tool, '_global_registry', None)
+    original_tool = getattr(genecode.core.tool, '_global_registry', None)
 
     # 清理
     genecode.config._config_cache = None
     genecode.session._global_manager = None
-    genecode.tool._global_registry = None
+    genecode.core.tool._global_registry = None
 
     yield
 
     # 恢复
     genecode.config._config_cache = original_config
     genecode.session._global_manager = original_session
-    genecode.tool._global_registry = original_tool
+    genecode.core.tool._global_registry = original_tool
 
 
 @pytest.fixture
