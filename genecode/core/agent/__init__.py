@@ -38,10 +38,10 @@ import asyncio
 # ============================================================
 
 from ..llm import LLMessage, Chunk, LLMProviderFactory
-from ...session import Session, Message, get_session_manager
-from ...permission import PermissionEngine, PermissionAction, PermissionRequest
-from ..tool import Tool, ToolContext, ToolOutput, get_tool_registry
-from ...config import get_config
+from genecode.session import Session, Message, get_session_manager
+from genecode.permission import PermissionEngine, PermissionAction, PermissionRequest
+from genecode.core.tool import Tool, ToolContext, ToolOutput, get_tool_registry
+from genecode.config import get_config
 
 
 # ============================================================
@@ -433,6 +433,482 @@ class BuildAgent(Agent):
 
 
 # ============================================================
+# Plan 代理 (Plan Agent)
+# ============================================================
+
+class PlanAgent(Agent):
+    """Plan 代理
+
+    【代理名称】plan
+    【代理描述】只读规划代理
+
+    【用途】
+        - 分析需求
+        - 创建实施计划
+        - 代码审查
+        - 架构设计
+
+    【权限】
+        - read: 允许
+        - write: 拒绝
+        - bash: 拒绝
+    """
+
+    def __init__(self):
+        """初始化 Plan 代理"""
+        config = AgentConfig(
+            name="plan",
+            description="只读规划代理",
+            permission={
+                "read": "allow",
+                "write": "deny",
+                "bash": "deny",
+            },
+            system_prompt="""你是 GeneCode 的规划代理。
+
+你的职责是：
+- 分析用户需求
+- 创建详细的实施计划
+- 审查代码并提供反馈
+- 设计软件架构
+
+你是一个只读代理，不能修改文件或执行命令。
+请专注于分析和规划，给出清晰的建议和步骤。"""
+        )
+        super().__init__(config)
+
+    async def run(
+        self,
+        session_id: str,
+        user_message: str
+    ) -> AsyncIterator[Chunk]:
+        """运行代理
+
+        Args:
+            session_id: 会话 ID
+            user_message: 用户消息
+
+        Yields:
+            Chunk: 响应块
+        """
+        # 获取会话
+        session_manager = get_session_manager()
+        session = session_manager.get_session(session_id)
+
+        if not session:
+            raise ValueError(f"会话不存在: {session_id}")
+
+        # 添加用户消息
+        session.add_message(Message(
+            role="user",
+            content=user_message
+        ))
+
+        # 准备 LLM 消息
+        messages = self._prepare_messages(session)
+
+        # 获取 LLM 提供商
+        config = get_config()
+        provider_config = config.provider.get("anthropic")
+        if not provider_config:
+            raise ValueError("未配置 Anthropic 提供商")
+
+        provider = LLMProviderFactory().create(
+            "anthropic",
+            {
+                "api_key": provider_config.api_key,
+                "model": config.model
+            }
+        )
+
+        # 获取只读工具列表
+        registry = get_tool_registry()
+        read_only_tools = ["read", "glob", "grep"]
+        tool_objects = [registry.get(t) for t in read_only_tools if registry.get(t)]
+
+        # 调用 LLM
+        full_response = ""
+
+        async for chunk in provider.generate(messages, tool_objects):
+            if chunk.type == "text":
+                full_response += chunk.content
+                yield chunk
+            elif chunk.type == "tool_call":
+                result = await self._handle_tool_call(
+                    session,
+                    chunk.tool_name,
+                    chunk.tool_args or {}
+                )
+                # 对于 plan 代理，工具结果会作为上下文
+
+        # 添加助手消息到会话
+        session.add_message(Message(
+            role="assistant",
+            content=full_response
+        ))
+
+
+# ============================================================
+# Explore 代理 (Explore Agent)
+# ============================================================
+
+class ExploreAgent(Agent):
+    """Explore 代理
+
+    【代理名称】explore
+    【代理描述】只读快速分析代理
+
+    【用途】
+        - 快速代码库探索
+        - 文件查找
+        - 代码搜索
+        - 结构分析
+
+    【权限】
+        - read: 允许
+        - write: 拒绝
+        - bash: 拒绝
+
+    【特点】
+        - 专注于快速分析
+        - 使用 glob 和 grep 进行高效搜索
+        - 简洁的响应风格
+    """
+
+    def __init__(self):
+        """初始化 Explore 代理"""
+        config = AgentConfig(
+            name="explore",
+            description="只读快速分析代理",
+            permission={
+                "read": "allow",
+                "write": "deny",
+                "bash": "deny",
+            },
+            system_prompt="""你是 GeneCode 的探索代理。
+
+你的职责是：
+- 快速探索代码库结构
+- 查找特定文件或函数
+- 搜索代码模式
+- 分析项目组织
+
+你是一个只读代理，专注于快速分析。
+请给出简洁、直接的回答，优先使用 glob 和 grep 工具。"""
+        )
+        super().__init__(config)
+
+    async def run(
+        self,
+        session_id: str,
+        user_message: str
+    ) -> AsyncIterator[Chunk]:
+        """运行代理
+
+        Args:
+            session_id: 会话 ID
+            user_message: 用户消息
+
+        Yields:
+            Chunk: 响应块
+        """
+        # 获取会话
+        session_manager = get_session_manager()
+        session = session_manager.get_session(session_id)
+
+        if not session:
+            raise ValueError(f"会话不存在: {session_id}")
+
+        # 添加用户消息
+        session.add_message(Message(
+            role="user",
+            content=user_message
+        ))
+
+        # 准备 LLM 消息
+        messages = self._prepare_messages(session)
+
+        # 获取 LLM 提供商
+        config = get_config()
+        provider_config = config.provider.get("anthropic")
+        if not provider_config:
+            raise ValueError("未配置 Anthropic 提供商")
+
+        provider = LLMProviderFactory().create(
+            "anthropic",
+            {
+                "api_key": provider_config.api_key,
+                "model": config.model
+            }
+        )
+
+        # 获取只读工具列表
+        registry = get_tool_registry()
+        read_only_tools = ["read", "glob", "grep"]
+        tool_objects = [registry.get(t) for t in read_only_tools if registry.get(t)]
+
+        # 调用 LLM
+        full_response = ""
+
+        async for chunk in provider.generate(messages, tool_objects):
+            if chunk.type == "text":
+                full_response += chunk.content
+                yield chunk
+            elif chunk.type == "tool_call":
+                result = await self._handle_tool_call(
+                    session,
+                    chunk.tool_name,
+                    chunk.tool_args or {}
+                )
+
+        # 添加助手消息到会话
+        session.add_message(Message(
+            role="assistant",
+            content=full_response
+        ))
+
+
+# ============================================================
+# Debug 代理 (Debug Agent)
+# ============================================================
+
+class DebugAgent(Agent):
+    """Debug 代理
+
+    【代理名称】debug
+    【代理描述】调试专用代理
+
+    【用途】
+        - 分析错误
+        - 定位 bug
+        - 提供修复建议
+        - 执行调试命令
+
+    【权限】
+        - read: 允许
+        - write: 询问
+        - bash: 询问
+    """
+
+    def __init__(self):
+        """初始化 Debug 代理"""
+        config = AgentConfig(
+            name="debug",
+            description="调试专用代理",
+            permission={
+                "read": "allow",
+                "write": "ask",
+                "bash": "ask",
+            },
+            system_prompt="""你是 GeneCode 的调试代理。
+
+你的职责是：
+- 分析错误信息和堆栈跟踪
+- 定位代码中的 bug
+- 提供修复建议
+- 执行调试命令帮助诊断问题
+
+在修改任何文件或执行命令前，请先分析问题的根本原因。
+使用 read 工具检查相关代码，使用 bash 运行测试。"""
+        )
+        super().__init__(config)
+
+    async def run(
+        self,
+        session_id: str,
+        user_message: str
+    ) -> AsyncIterator[Chunk]:
+        """运行代理
+
+        Args:
+            session_id: 会话 ID
+            user_message: 用户消息
+
+        Yields:
+            Chunk: 响应块
+        """
+        # 获取会话
+        session_manager = get_session_manager()
+        session = session_manager.get_session(session_id)
+
+        if not session:
+            raise ValueError(f"会话不存在: {session_id}")
+
+        # 添加用户消息
+        session.add_message(Message(
+            role="user",
+            content=user_message
+        ))
+
+        # 准备 LLM 消息
+        messages = self._prepare_messages(session)
+
+        # 获取 LLM 提供商
+        config = get_config()
+        provider_config = config.provider.get("anthropic")
+        if not provider_config:
+            raise ValueError("未配置 Anthropic 提供商")
+
+        provider = LLMProviderFactory().create(
+            "anthropic",
+            {
+                "api_key": provider_config.api_key,
+                "model": config.model
+            }
+        )
+
+        # 获取工具列表
+        registry = get_tool_registry()
+        tools = registry.list_tools()
+        tool_objects = [registry.get(t) for t in tools]
+        tool_objects = [t for t in tool_objects if t is not None]
+
+        # 调用 LLM
+        full_response = ""
+        tool_results = []
+
+        async for chunk in provider.generate(messages, tool_objects):
+            if chunk.type == "text":
+                full_response += chunk.content
+                yield chunk
+            elif chunk.type == "tool_call":
+                result = await self._handle_tool_call(
+                    session,
+                    chunk.tool_name,
+                    chunk.tool_args or {}
+                )
+                tool_results.append(result)
+
+        # 添加助手消息到会话
+        session.add_message(Message(
+            role="assistant",
+            content=full_response
+        ))
+
+
+# ============================================================
+# General 代理 (General Agent)
+# ============================================================
+
+class GeneralAgent(Agent):
+    """General 代理
+
+    【代理名称】general
+    【代理描述】多步骤任务执行代理
+
+    【用途】
+        - 执行复杂的多步骤任务
+        - 协调其他工具和代理
+        - 处理需要多次迭代的任务
+
+    【权限】
+        - read: 允许
+        - write: 允许
+        - bash: 询问
+
+    【特点】
+        - 专注于任务分解和执行
+        - 可以调用其他工具和子代理
+        - 适合复杂的工作流程
+    """
+
+    def __init__(self):
+        """初始化 General 代理"""
+        config = AgentConfig(
+            name="general",
+            description="多步骤任务执行代理",
+            permission={
+                "read": "allow",
+                "write": "allow",
+                "bash": "ask",
+            },
+            system_prompt="""你是 GeneCode 的通用代理。
+
+你的职责是：
+- 执行复杂的多步骤任务
+- 协调使用各种工具
+- 将复杂任务分解为可执行的步骤
+- 跟踪任务进度并在必要时调整策略
+
+你可以使用所有可用工具来完成用户的任务。
+在执行前，请先分析任务需求，制定清晰的执行计划。"""
+        )
+        super().__init__(config)
+
+    async def run(
+        self,
+        session_id: str,
+        user_message: str
+    ) -> AsyncIterator[Chunk]:
+        """运行代理
+
+        Args:
+            session_id: 会话 ID
+            user_message: 用户消息
+
+        Yields:
+            Chunk: 响应块
+        """
+        # 获取会话
+        session_manager = get_session_manager()
+        session = session_manager.get_session(session_id)
+
+        if not session:
+            raise ValueError(f"会话不存在: {session_id}")
+
+        # 添加用户消息
+        session.add_message(Message(
+            role="user",
+            content=user_message
+        ))
+
+        # 准备 LLM 消息
+        messages = self._prepare_messages(session)
+
+        # 获取 LLM 提供商
+        config = get_config()
+        provider_config = config.provider.get("anthropic")
+        if not provider_config:
+            raise ValueError("未配置 Anthropic 提供商")
+
+        provider = LLMProviderFactory().create(
+            "anthropic",
+            {
+                "api_key": provider_config.api_key,
+                "model": config.model
+            }
+        )
+
+        # 获取所有工具列表
+        registry = get_tool_registry()
+        tools = registry.list_tools()
+        tool_objects = [registry.get(t) for t in tools]
+        tool_objects = [t for t in tool_objects if t is not None]
+
+        # 调用 LLM
+        full_response = ""
+        tool_results = []
+
+        async for chunk in provider.generate(messages, tool_objects):
+            if chunk.type == "text":
+                full_response += chunk.content
+                yield chunk
+            elif chunk.type == "tool_call":
+                result = await self._handle_tool_call(
+                    session,
+                    chunk.tool_name,
+                    chunk.tool_args or {}
+                )
+                tool_results.append(result)
+
+        # 添加助手消息到会话
+        session.add_message(Message(
+            role="assistant",
+            content=full_response
+        ))
+
+
+# ============================================================
 # 代理工厂 (Agent Factory)
 # ============================================================
 
@@ -454,6 +930,10 @@ class AgentFactory:
 
     _agents = {
         "build": BuildAgent,
+        "plan": PlanAgent,
+        "explore": ExploreAgent,
+        "debug": DebugAgent,
+        "general": GeneralAgent,
     }
 
     @classmethod
