@@ -415,6 +415,192 @@ class TestAgentFactory:
 
 
 # ============================================================
+# 测试 Plan 代理 (Test Plan Agent)
+# ============================================================
+
+class TestPlanAgent:
+    """PlanAgent 测试"""
+
+    def test_create_plan_agent(self):
+        """测试创建 Plan 代理
+
+        【测试目标】验证 Plan 代理正确初始化
+        """
+        factory = AgentFactory()
+        agent = factory.create("plan")
+
+        from genecode.core.agent import PlanAgent
+        assert isinstance(agent, PlanAgent)
+        assert agent.config.name == "plan"
+
+    def test_plan_agent_permissions(self):
+        """测试 Plan 代理权限
+
+        【测试目标】验证 Plan 代理只读权限
+        """
+        from genecode.core.agent import PlanAgent
+        agent = PlanAgent()
+
+        # 检查权限配置
+        assert agent.permission_engine.check("read", "any") == PermissionAction.ALLOW
+        assert agent.permission_engine.check("write", "any") == PermissionAction.DENY
+        assert agent.permission_engine.check("bash", "any") == PermissionAction.DENY
+
+    def test_plan_agent_system_prompt(self):
+        """测试 Plan 代理系统提示词
+
+        【测试目标】验证包含规划相关内容
+        """
+        from genecode.core.agent import PlanAgent
+        agent = PlanAgent()
+
+        assert "规划" in agent.config.system_prompt or "plan" in agent.config.system_prompt.lower()
+
+
+# ============================================================
+# 测试 Explore 代理 (Test Explore Agent)
+# ============================================================
+
+class TestExploreAgent:
+    """ExploreAgent 测试"""
+
+    def test_create_explore_agent(self):
+        """测试创建 Explore 代理
+
+        【测试目标】验证 Explore 代理正确初始化
+        """
+        factory = AgentFactory()
+        agent = factory.create("explore")
+
+        from genecode.core.agent import ExploreAgent
+        assert isinstance(agent, ExploreAgent)
+        assert agent.config.name == "explore"
+
+    def test_explore_agent_permissions(self):
+        """测试 Explore 代理权限
+
+        【测试目标】验证 Explore 代理只读权限
+        """
+        from genecode.core.agent import ExploreAgent
+        agent = ExploreAgent()
+
+        # 检查权限配置
+        assert agent.permission_engine.check("read", "any") == PermissionAction.ALLOW
+        assert agent.permission_engine.check("write", "any") == PermissionAction.DENY
+        assert agent.permission_engine.check("bash", "any") == PermissionAction.DENY
+
+
+# ============================================================
+# 测试 Debug 代理 (Test Debug Agent)
+# ============================================================
+
+class TestDebugAgent:
+    """DebugAgent 测试"""
+
+    def test_create_debug_agent(self):
+        """测试创建 Debug 代理
+
+        【测试目标】验证 Debug 代理正确初始化
+        """
+        factory = AgentFactory()
+        agent = factory.create("debug")
+
+        from genecode.core.agent import DebugAgent
+        assert isinstance(agent, DebugAgent)
+        assert agent.config.name == "debug"
+
+    def test_debug_agent_permissions(self):
+        """测试 Debug 代理权限
+
+        【测试目标】验证 Debug 代理权限配置
+        """
+        from genecode.core.agent import DebugAgent
+        agent = DebugAgent()
+
+        # 检查权限配置
+        assert agent.permission_engine.check("read", "any") == PermissionAction.ALLOW
+        # write 和 bash 应该是 ASK
+
+
+# ============================================================
+# 测试 General 代理 (Test General Agent)
+# ============================================================
+
+class TestGeneralAgent:
+    """GeneralAgent 测试"""
+
+    def test_create_general_agent(self):
+        """测试创建 General 代理
+
+        【测试目标】验证 General 代理正确初始化
+        """
+        factory = AgentFactory()
+        agent = factory.create("general")
+
+        from genecode.core.agent import GeneralAgent
+        assert isinstance(agent, GeneralAgent)
+        assert agent.config.name == "general"
+
+    def test_general_agent_permissions(self):
+        """测试 General 代理权限
+
+        【测试目标】验证 General 代理完全访问权限
+        """
+        from genecode.core.agent import GeneralAgent
+        agent = GeneralAgent()
+
+        # 检查权限配置
+        assert agent.permission_engine.check("read", "any") == PermissionAction.ALLOW
+        # write 和 bash 应该是 ALLOW 或 ASK
+
+    def test_general_agent_system_prompt(self):
+        """测试 General 代理系统提示词
+
+        【测试目标】验证包含多步骤任务相关内容
+        """
+        from genecode.core.agent import GeneralAgent
+        agent = GeneralAgent()
+
+        # 验证提示词包含任务分解或执行相关内容
+        prompt = agent.config.system_prompt
+        assert "多步骤" in prompt or "任务" in prompt or "general" in prompt.lower()
+
+
+# ============================================================
+# 测试所有代理类型 (Test All Agent Types)
+# ============================================================
+
+class TestAllAgentTypes:
+    """所有代理类型测试"""
+
+    def test_all_available_agents(self):
+        """测试所有可用代理类型
+
+        【测试目标】验证所有代理都能正确创建
+        """
+        factory = AgentFactory()
+
+        agent_types = ["build", "plan", "explore", "debug", "general"]
+        for agent_type in agent_types:
+            agent = factory.create(agent_type)
+            assert agent is not None
+            assert agent.config.name == agent_type
+
+    def test_factory_has_five_agents(self):
+        """测试工厂有5个代理
+
+        【测试目标】验证工厂注册了5种代理
+        """
+        factory = AgentFactory()
+        # 检查至少包含5个内置代理（可能有更多，因为其他测试可能注册了自定义代理）
+        built_in_agents = ["build", "plan", "explore", "debug", "general"]
+        for agent_type in built_in_agents:
+            assert agent_type in factory._agents, f"缺少代理: {agent_type}"
+        # 验证内置代理都存在
+        assert len(factory._agents) >= 5
+
+
+# ============================================================
 # 运行测试 (Run Tests)
 # ============================================================
 

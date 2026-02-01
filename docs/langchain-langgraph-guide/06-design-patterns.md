@@ -6,7 +6,9 @@
 - [6.2 工厂模式](#62-工厂模式)
 - [6.3 责任链模式](#63-责任链模式)
 - [6.4 状态机模式](#64-状态机模式)
-- [6.5 其他常用模式](#65-其他常用模式)
+- [6.5 命令模式](#65-命令模式)
+- [6.6 外观模式](#66-外观模式)
+- [6.7 其他常用模式](#67-其他常用模式)
 
 ---
 
@@ -543,7 +545,385 @@ def build_workflow():
 
 ---
 
-## 6.5 其他常用模式
+## 6.5 命令模式
+
+### 定义
+
+**命令模式**：将请求封装成对象，从而允许用不同的请求对客户进行参数化。
+
+### 在 CLI 客户端中的应用
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                  命令模式：CLI 命令系统                          │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  用户输入                                                        │
+│     │                                                           │
+│     ▼                                                           │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │                    Typer 应用                           │   │
+│  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐      │   │
+│  │  │ run_command │  │session_cmd  │  │config_cmd   │      │   │
+│  │  │   (命令)    │  │   (命令)    │  │   (命令)    │      │   │
+│  │  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘      │   │
+│  └─────────┼─────────────────┼─────────────────┼────────────┘   │
+│            │                 │                 │                 │
+│            ▼                 ▼                 ▼                 │
+│      ┌──────────┐      ┌──────────┐      ┌──────────┐           │
+│      │  Agent  │      │ Sessions │      │  Config  │           │
+│      │  执行   │      │  管理    │      │  显示    │           │
+│      └──────────┘      └──────────┘      └──────────┘           │
+│                                                                 │
+│  优势：每个命令独立封装，易于扩展和维护                            │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### 代码实现
+
+```python
+import typer
+from typing import Optional
+
+# ============================================================
+# 命令: 运行 (run)
+# ============================================================
+
+def run_command(
+    message: Optional[str] = typer.Argument(None),
+    session: Optional[str] = typer.Option(None, "--session", "-s"),
+    agent: str = typer.Option("build", "--agent", "-a")
+) -> None:
+    """运行 GeneCode
+
+    【设计模式】命令模式 (Command Pattern)
+        将用户请求封装为命令对象
+
+    【执行流程】
+        ╔═══════════════════════════════════════════════════════════════╗
+        ║ 输入: message?, session?, agent                               ║
+        ╠═════════════════════════════════════════════════════════════════╣
+        ║ Step 1: 获取 SessionManager (单例)                            ║
+        ║ Step 2: 确定会话 (恢复或创建)                                 ║
+        ║ Step 3: 选择执行模式 (单条消息或交互式)                        ║
+        ║ Step 4: REPL 循环 (交互式模式)                                ║
+        ╚═════════════════════════════════════════════════════════════════╝
+
+    【技术点】异步 I/O
+        使用 asyncio 处理流式输出，避免阻塞
+
+    Args:
+        message: 用户消息（可选）
+        session: 会话 ID（可选）
+        agent: 代理名称
+
+    Examples:
+        >>> genecode run "你好"
+        >>> genecode run -a plan "分析项目"
+
+    See Also:
+        - AgentFactory: 代理工厂
+        - SessionManager: 会话管理器
+    """
+    # 获取单例
+    manager = get_session_manager()
+
+    # 确定会话
+    if session:
+        sess = manager.get_session(session)
+    else:
+        sess = manager.create_session()
+
+    # 选择执行模式
+    if message:
+        asyncio.run(send_message(sess, agent, message))
+    else:
+        asyncio.run(repl_loop(sess, agent))
+
+
+# ============================================================
+# 命令: 会话管理 (session)
+# ============================================================
+
+def session_command(
+    list_sessions: bool = typer.Option(False, "--list", "-l"),
+    delete: Optional[str] = typer.Option(None, "--delete", "-d")
+) -> None:
+    """会话管理命令
+
+    【设计模式】命令模式
+        封装会话管理操作
+    """
+    manager = get_session_manager()
+
+    if list_sessions:
+        for s in manager.list_sessions():
+            print(f"{s.id}: {s.created_at}")
+    elif delete:
+        manager.delete_session(delete)
+
+
+# 注册命令
+app = typer.Typer()
+app.command()(run_command)
+app.command()(session_command)
+```
+
+### 命令模式的优点
+
+| 优点 | 说明 |
+|------|------|
+| **解耦** | 命令调用者与接收者解耦 |
+| **可扩展** | 新增命令无需修改现有代码 |
+| **可组合** | 支持宏命令（组合命令） |
+| **可撤销** | 支持命令的撤销和重做 |
+| **延迟执行** | 命令可以排队、调度 |
+
+### 应用场景
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                   命令模式适用场景                               │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  ✅ GUI 菜单和按钮                                              │
+│     - 每个菜单项是一个命令                                      │
+│     - 支持撤销/重做                                              │
+│                                                                 │
+│  ✅ CLI 应用                                                    │
+│     - genecode run, session, config                            │
+│     - 参数解析和路由                                            │
+│                                                                 │
+│  ✅ 事务操作                                                    │
+│     - 数据库事务                                                │
+│     - 多步操作的原子性                                          │
+│                                                                 │
+│  ✅ 任务调度                                                    │
+│     - 异步任务队列                                              │
+│     - 工作流引擎                                                │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 6.6 外观模式
+
+### 定义
+
+**外观模式**：为子系统中的一组接口提供一个统一的高层接口，使子系统更容易使用。
+
+### 在 CLI 客户端中的应用
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                  外观模式：输出工具层                            │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  复杂的 Rich Console API                                         │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  console.print(Markdown(content), style=...)             │   │
+│  │  console.print(text, style=Style(color=...))             │   │
+│  │  Panel(..., border_style=..., title=...)                 │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                         │                                       │
+│                         ▼                                       │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │                    外观层                                │   │
+│  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐      │   │
+│  │  │print_markdown│ │ print_info  │ │print_error  │      │   │
+│  │  │  (简化接口) │  │  (简化接口) │  │  (简化接口) │      │   │
+│  │  └─────────────┘  └─────────────┘  └─────────────┘      │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                         │                                       │
+│                         ▼                                       │
+│  用户代码                                                       │
+│  print_markdown("# Hello")  ← 简单调用                          │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### 代码实现
+
+```python
+from rich.console import Console
+from rich.markdown import Markdown
+from rich.panel import Panel
+from rich.text import Text
+
+# ============================================================
+# 外观模式: 输出工具
+# ============================================================
+
+# 创建全局 Console 实例 (单例)
+_console: Optional[Console] = None
+
+def get_console() -> Console:
+    """获取全局 Console 实例（单例）
+
+    【设计模式】单例模式
+        全局共享一个 Console 实例，避免重复创建
+
+    【设计模式】外观模式
+        隐藏 Rich Console 的复杂性，提供简洁接口
+    """
+    global _console
+    if _console is None:
+        _console = Console()
+    return _console
+
+
+def print_markdown(content: str) -> None:
+    """打印 Markdown 内容
+
+    【设计模式】外观模式
+        封装复杂的 Rich Markdown 渲染逻辑
+
+    Args:
+        content: Markdown 文本
+
+    Examples:
+        >>> print_markdown("# Hello\\nWorld")
+    """
+    console = get_console()
+    console.print(Markdown(content))
+
+
+def print_info(message: str) -> None:
+    """打印信息提示
+
+    【设计模式】外观模式
+        统一的信息输出样式
+
+    Args:
+        message: 信息文本
+    """
+    console = get_console()
+    console.print(f"[dim]ℹ[/dim] {message}")
+
+
+def print_success(message: str) -> None:
+    """打印成功提示
+
+    【设计模式】外观模式
+        统一的成功输出样式
+
+    Args:
+        message: 成功信息
+    """
+    console = get_console()
+    console.print(f"[green]✓[/green] {message}")
+
+
+def print_error(message: str) -> None:
+    """打印错误提示
+
+    【设计模式】外观模式
+        统一的错误输出样式
+
+    Args:
+        message: 错误信息
+    """
+    console = get_console()
+    console.print(f"[red]✗[/red] {message}")
+
+
+def print_panel(title: str, content: str, style: str = "blue") -> None:
+    """打印面板
+
+    【设计模式】外观模式
+        封装 Panel 创建的复杂性
+
+    Args:
+        title: 面板标题
+        content: 面板内容
+        style: 边框样式
+    """
+    console = get_console()
+    console.print(Panel(content, title=title, border_style=style))
+
+
+# 使用示例
+def main():
+    """主入口（外观模式）
+
+    【设计模式】外观模式
+        隐藏所有复杂性，提供简单的入口点
+    """
+    print_markdown("# GeneCode CLI")
+    print_info("正在初始化...")
+    print_success("初始化完成")
+    print_panel("配置", "model: claude-sonnet-4")
+```
+
+### 外观模式的优点
+
+| 优点 | 说明 |
+|------|------|
+| **简化接口** | 隐藏复杂的子系统 API |
+| **解耦** | 客户代码与子系统解耦 |
+| **统一风格** | 保证输出样式的一致性 |
+| **易于维护** | 修改外观不影响调用者 |
+| **减少依赖** | 客户端不需要了解子系统细节 |
+
+### 外观 vs 适配器 vs 装饰器
+
+```python
+# 外观模式：简化接口
+def print_markdown(content: str):
+    console.print(Markdown(content))  # 隐藏复杂性
+
+
+# 适配器模式：接口转换
+class RichToMarkdownAdapter:
+    def write(self, content: str):
+        console.print(Markdown(content))  # 转换接口
+
+
+# 装饰器模式：动态添加功能
+@log_calls
+def print_markdown(content: str):
+    console.print(Markdown(content))  # 添加日志功能
+```
+
+| 模式 | 目的 | 例子 |
+|------|------|------|
+| **外观** | 简化接口 | `print_markdown()` 封装 Rich API |
+| **适配器** | 接口转换 | 将 Rich 转换为 Markdown 接口 |
+| **装饰器** | 添加功能 | 为输出添加日志、缓存等 |
+
+### CLI 完整架构中的外观
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│              CLI 客户端中的多重外观模式                          │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │                   main() 外观                            │   │
+│  │  用户只需: genecode run                                   │   │
+│  │  内部处理: Typer setup, error handling, etc.             │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                              │                                  │
+│                              ▼                                  │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │              print_* 外观系列                            │   │
+│  │  print_markdown, print_info, print_success, print_error  │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                              │                                  │
+│                              ▼                                  │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │              Rich Console (子系统)                       │   │
+│  │  Panel, Markdown, Syntax, Progress, Table, etc.          │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 6.7 其他常用模式
 
 ### 单例模式
 
@@ -680,7 +1060,9 @@ class Tool(ABC):
 | **工厂模式** | 解耦对象创建 | Agent/Provider 创建 | ⭐⭐⭐⭐⭐ |
 | **责任链模式** | 请求链式传递 | 权限检查 | ⭐⭐⭐⭐ |
 | **状态机模式** | 状态决定行为 | Agent 执行状态 | ⭐⭐⭐⭐ |
-| **单例模式** | 全局唯一实例 | SessionManager | ⭐⭐⭐⭐ |
+| **命令模式** | 封装请求为对象 | CLI 命令 (run/session/config) | ⭐⭐⭐⭐⭐ |
+| **外观模式** | 简化子系统接口 | print_* 函数, main() | ⭐⭐⭐⭐⭐ |
+| **单例模式** | 全局唯一实例 | SessionManager, Console | ⭐⭐⭐⭐ |
 | **观察者模式** | 事件订阅/发布 | 日志、监控 | ⭐⭐⭐ |
 | **装饰器模式** | 动态添加功能 | @register_tool | ⭐⭐⭐⭐ |
 | **模板方法** | 算法骨架 | Tool.execute | ⭐⭐⭐ |
@@ -701,9 +1083,13 @@ class Tool(ABC):
 │            Yes → 责任链模式                                     │
 │            No  → 需要状态管理？                                 │
 │                 Yes → 状态机模式                               │
-│                 No  → 需要全局唯一？                            │
-│                      Yes → 单例模式                            │
-│                      No  → 其他模式...                         │
+│                 No  → 需要封装操作？                            │
+│                      Yes → 命令模式                            │
+│                      No  → 需要简化接口？                       │
+│                           Yes → 外观模式                       │
+│                           No  → 需要全局唯一？                  │
+│                                Yes → 单例模式                  │
+│                                No  → 其他模式...               │
 │                                                                 │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -718,4 +1104,4 @@ class Tool(ABC):
 
 ---
 
-**[下一章：07. 面试题库](./07-interview-questions.md)**
+**[下一章：08. CLI 客户端实现](./08-cli-client.md)**

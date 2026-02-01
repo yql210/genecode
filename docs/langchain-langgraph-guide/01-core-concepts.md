@@ -256,6 +256,38 @@ class BuildAgent(Agent):
                 # 将工具结果返回给 LLM 继续处理
 ```
 
+### CLI 客户端中的调用
+
+```python
+# client/cli/__init__.py
+
+async def send_message(session: Session, agent_name: str, message: str):
+    """发送消息到 Agent
+
+    【设计模式】命令模式
+        将用户消息封装为命令
+
+    【执行流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ Step 1: 创建 Agent (工厂模式)                             ║
+        ║ Step 2: 遍历响应流                                         ║
+        ║   - text 块: 直接输出                                     ║
+        ║   - tool_call 块: 显示并执行                             ║
+        ║ Step 3: 输出完成提示                                      ║
+        ╚════════════════════════════════════════════════════════════╝
+    """
+    # 工厂模式：创建 Agent
+    agent = AgentFactory().create(agent_name)
+
+    # 流式处理响应
+    async for chunk in agent.run(session.id, message):
+        if chunk.type == "text":
+            # 外观模式：简化输出
+            print_markdown(chunk.content, end="")
+        elif chunk.type == "tool_call":
+            print_info(f"调用工具: {chunk.tool_name}")
+```
+
 ---
 
 ## 1.4 GeneCode 架构概览
