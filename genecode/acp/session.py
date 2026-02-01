@@ -148,7 +148,7 @@ class ACPSession:
             cwd=self._session.project_path,
             mcp_servers=[s.model_dump() for s in self._mcp_servers],
             created_at=self._session.created_at,
-            model=self._model,
+            model=self._model.model_dump() if self._model else None,
             mode_id=self._mode_id
         )
 

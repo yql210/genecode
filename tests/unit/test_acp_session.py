@@ -83,7 +83,7 @@ class TestACPSession:
         assert state.id == mock_session.id
         assert state.cwd == mock_session.project_path
         assert state.model is not None
-        assert state.model.provider == "anthropic"
+        assert state.model["provider"] == "anthropic"
 
 
 class TestACPSessionManager:
@@ -123,7 +123,7 @@ class TestACPSessionManager:
         response = asyncio.run(manager.create_session(request))
 
         assert response.state.model is not None
-        assert response.state.model.provider == "anthropic"
+        assert response.state.model["provider"] == "anthropic"
 
     def test_load_session_not_found(self, manager):
         """测试加载不存在的会话"""

@@ -86,7 +86,7 @@ class ACPSessionState(BaseModel):
         default_factory=datetime.now,
         description="创建时间"
     )
-    model: Optional[ModelConfig] = Field(None, description="模型配置")
+    model: Optional[Dict[str, Any]] = Field(None, description="模型配置")
     mode_id: Optional[str] = Field(None, description="模式 ID")
 
 
