@@ -94,9 +94,9 @@ class TestACPSessionState:
         state = ACPSessionState(
             id="test-session-123",
             cwd="/project",
-            model=model
+            model=model.model_dump()
         )
-        assert state.model.provider == "anthropic"
+        assert state.model["provider"] == "anthropic"
 
 
 class TestInitializeRequest:
