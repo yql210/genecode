@@ -60,6 +60,7 @@ from genecode.acp.agent import (
 )
 
 from genecode.acp.events import (
+    ACPEventHandler,
     ACPEventPublisher,
     WebSocketManager,
 )
@@ -98,6 +99,7 @@ __all__ = [
     "GeneCodeACPAgent",
     "get_acp_agent",
     # 事件
+    "ACPEventHandler",
     "ACPEventPublisher",
     "WebSocketManager",
     # 适配器
