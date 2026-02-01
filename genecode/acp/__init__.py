@@ -46,29 +46,30 @@ from genecode.acp.types import (
     to_tool_kind,
 )
 
-from genecode.acp.session import (
-    ACPSession,
-    ACPSessionManager,
-    ACPSessionNotFoundError,
-    get_acp_session_manager,
-)
-
-from genecode.acp.agent import (
-    ACPAgent,
-    GeneCodeACPAgent,
-    get_acp_agent,
-)
-
-from genecode.acp.events import (
-    ACPEventHandler,
-    ACPEventPublisher,
-    WebSocketManager,
-)
-
-from genecode.acp.adapter import (
-    ACPToolAdapter,
-    get_acp_tools,
-)
+# 其他模块的导入将在后续任务中启用
+# from genecode.acp.session import (
+#     ACPSession,
+#     ACPSessionManager,
+#     ACPSessionNotFoundError,
+#     get_acp_session_manager,
+# )
+#
+# from genecode.acp.agent import (
+#     ACPAgent,
+#     GeneCodeACPAgent,
+#     get_acp_agent,
+# )
+#
+# from genecode.acp.events import (
+#     ACPEventHandler,
+#     ACPEventPublisher,
+#     WebSocketManager,
+# )
+#
+# from genecode.acp.adapter import (
+#     ACPToolAdapter,
+#     get_acp_tools,
+# )
 
 __all__ = [
     # 类型
@@ -89,20 +90,20 @@ __all__ = [
     "ACPEventType",
     "ToolKind",
     "to_tool_kind",
-    # 会话
-    "ACPSession",
-    "ACPSessionManager",
-    "ACPSessionNotFoundError",
-    "get_acp_session_manager",
-    # Agent
-    "ACPAgent",
-    "GeneCodeACPAgent",
-    "get_acp_agent",
-    # 事件
-    "ACPEventHandler",
-    "ACPEventPublisher",
-    "WebSocketManager",
-    # 适配器
-    "ACPToolAdapter",
-    "get_acp_tools",
+    # 会话 (待后续任务启用)
+    # "ACPSession",
+    # "ACPSessionManager",
+    # "ACPSessionNotFoundError",
+    # "get_acp_session_manager",
+    # Agent (待后续任务启用)
+    # "ACPAgent",
+    # "GeneCodeACPAgent",
+    # "get_acp_agent",
+    # 事件 (待后续任务启用)
+    # "ACPEventHandler",
+    # "ACPEventPublisher",
+    # "WebSocketManager",
+    # 适配器 (待后续任务启用)
+    # "ACPToolAdapter",
+    # "get_acp_tools",
 ]
