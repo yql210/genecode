@@ -19,7 +19,7 @@ from typing import Dict, Any
 import logging
 
 from genecode.config import get_config
-from genecode.server.routes import sessions, todos
+from genecode.server.routes import sessions, todos, acp
 from genecode.server.websocket import websocket_endpoint
 
 
@@ -152,6 +152,12 @@ def _register_routes(app: FastAPI) -> None:
         todos.router,
         prefix="/api/sessions",
         tags=["todos"]
+    )
+
+    # ACP 协议路由
+    app.include_router(
+        acp.router,
+        tags=["acp"]
     )
 
 
