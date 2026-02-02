@@ -63,6 +63,11 @@ genecode/
 │   ├── agent/          → 对应 04.代理编排
 │   ├── llm/            → 对应 02.LLM抽象
 │   ├── tool/           → 对应 03.工具系统
+│   │   ├── parser/      → 命令解析器 (Phase 4 新增)
+│   │   │   ├── arity.py     → BashArity 元数系统
+│   │   │   ├── bash.py      → Tree-sitter 解析器
+│   │   │   └── extractor.py  → 访问模式提取器
+│   │   └── tools/        → 核心工具实现
 │   └── graph/          → 对应 04.代理编排
 ├── genecode/acp/       → 对应 01.核心概念 (ACP 协议模块)
 │   ├── types.py        → ACP 类型定义
@@ -82,7 +87,7 @@ genecode/
 - **LangChain**: v0.3+
 - **LangGraph**: v0.2+
 - **Python**: 3.11+
-- **GeneCode**: Phase 3 Complete (含 ACP 协议支持)
+- **GeneCode**: Phase 4 Complete (含 Bash 命令解析器)
 
 ---
 

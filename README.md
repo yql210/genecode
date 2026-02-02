@@ -4,23 +4,28 @@
 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
-![Phase](https://img.shields.io/badge/Phase-3%20ACP%20Complete-brightgreen.svg)
-![Status](https://img.shields.io/badge/Status-ACP%20Module%20Complete-brightgreen.svg)
-![Tests](https://img.shields.io/badge/Tests-214%20Passing-brightgreen.svg)
+![Phase](https://img.shields.io/badge/Phase-4%20Bash%20Parsing-brightgreen.svg)
+![Status](https://img.shields.io/badge/Status-Bash%20Parser%20Complete-brightgreen.svg)
+![Tests](https://img.shields.io/badge/Tests-237%20Passing-brightgreen.svg)
 
 ## 简介
 
 GeneCode 是一个教培性质的企业级 AI 编程代理平台项目。它不仅是一个功能完整的 AI 编程助手，更是一个学习现代 Python 后端开发的教学资源。
 
-**当前状态：Phase 3 ACP 协议已完成** - 核心功能完整，CLI 客户端功能齐全，ACP REST API 已实现，支持标准协议通信。
+**当前状态：Phase 4 Bash 命令解析已完成** - 核心功能完整，CLI 客户端功能齐全，ACP REST API 已实现，支持标准协议通信，Bash 命令智能解析已完成。
 
 ### 核心特性
 
-#### 已实现 (Phase 1-3) ✅
+#### 已实现 (Phase 1-4) ✅
 
 - **LLM 集成** - 支持 Anthropic Claude，流式响应
 - **多代理系统** - 5 种代理类型：build, plan, explore, debug, general
 - **工具系统** - 5 个核心工具：read, write, bash, grep, glob
+- **Bash 命令解析** - Tree-sitter 解析器，精确权限控制
+  - 命令元数系统 (BashArity)
+  - 访问模式提取
+  - 目录访问检测
+  - 项目边界判断
 - **权限控制** - ALLOW/DENY/ASK 三级权限，支持通配符模式匹配
 - **会话管理** - 内存会话存储，支持多会话管理
 - **CLI 客户端** - 基于 Typer + Rich 的交互式命令行界面，符合教培标准
@@ -32,13 +37,13 @@ GeneCode 是一个教培性质的企业级 AI 编程代理平台项目。它不�
   - 事件系统与 WebSocket 广播
   - 工具格式适配
 
-#### 规划中 (Phase 4+) 🚧
+#### 规划中 (Phase 5+) 🚧
 
 - OpenAI/Google 等多 LLM 提供商支持
 - LangGraph 工作流编排
 - 持久化存储
-- Bash 命令解析 (tree-sitter)
 - 插件系统
+- LSP/MCP 集成
 
 ## 快速开始
 
@@ -163,7 +168,12 @@ genecode/
 │   ├── core/              # 核心组件
 │   │   ├── agent/         # 代理系统 (BuildAgent/PlanAgent/...)
 │   │   ├── llm/           # LLM 集成 (Anthropic)
-│   │   ├── tool/          # 工具系统 (5个核心工具)
+│   │   ├── tool/          # 工具系统
+│   │   │   ├── parser/    # 命令解析器 (Phase 4 新增)
+│   │   │   │   ├── arity.py       # BashArity 元数系统
+│   │   │   │   ├── bash.py        # Tree-sitter 解析器
+│   │   │   │   └── extractor.py   # 访问模式提取器
+│   │   │   └── tools/     # 核心工具 (5个)
 │   │   ├── agent/         # 代理路由器
 │   │   ├── subagent/      # 子代理系统
 │   │   ├── todo/          # TODO 管理系统
@@ -177,6 +187,9 @@ genecode/
 │   └── cli/               # CLI 客户端 (Typer + Rich)
 ├── tests/                 # 测试套件
 │   ├── unit/              # 单元测试 (200+)
+│   ├── core/              # 核心模块测试 (Phase 4 新增)
+│   │   └── tool/          # 工具系统测试
+│   │       └── parser/    # 解析器测试 (23 个测试)
 │   └── integration/       # 集成测试
 └── docs/                  # 文档
     ├── plans/             # 开发计划
@@ -331,7 +344,7 @@ def run_command(
 | [Phase 1: MVP 核心](docs/plans/phase-01-mvp-core.md) | ✅ 完成 | 基础功能 |
 | [Phase 2: 服务器与多代理](docs/plans/phase-02-server-multiagent.md) | ✅ 完成 | Web 服务 |
 | [Phase 3: ACP 协议](docs/plans/phase-03-acp-protocol.md) | ✅ 完成 | 标准协议兼容 |
-| [Phase 4: Bash 解析](docs/plans/phase-04-bash-parsing.md) | ⚪ 规划 | 命令智能解析 |
+| [Phase 4: Bash 解析](docs/plans/phase-04-bash-parsing.md) | ✅ 完成 | 命令智能解析 |
 | [Phase 5: 插件系统](docs/plans/phase-05-plugin-system.md) | ⚪ 规划 | 插件架构 |
 | [Phase 6: 高级功能](docs/plans/phase-06-advanced-features.md) | ⚪ 规划 | LSP/MCP 集成 |
 
@@ -344,7 +357,8 @@ def run_command(
 - **LLM**: Anthropic Claude
 - **CLI**: Typer + Rich
 - **数据验证**: Pydantic v2
-- **测试**: pytest + pytest-asyncio (214 tests)
+- **命令解析**: tree-sitter + tree-sitter-bash
+- **测试**: pytest + pytest-asyncio (237 tests)
 - **代码质量**: black, ruff, mypy
 
 ## 参考与致谢

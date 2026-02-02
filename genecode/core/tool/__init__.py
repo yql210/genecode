@@ -23,7 +23,7 @@ GeneCode - 工具系统模块
 """
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional, Type, TypeVar
+from typing import Any, Callable, Dict, List, Optional, Type, TypeVar
 from pydantic import BaseModel, Field, PrivateAttr
 from enum import Enum
 
@@ -54,17 +54,20 @@ class ToolContext(BaseModel):
         session_id: 会话 ID
         project_path: 项目路径
         abort: 中止信号，用于取消长时间运行的工具
+        ask: 权限请求回调，用于工具请求用户批准
 
     使用场景:
         - 工具需要知道当前工作目录
         - 工具需要访问会话信息
         - 用户可能需要中止工具执行
+        - 工具需要请求权限批准
 
     Examples:
         >>> context = ToolContext(
         ...     cwd="/home/user/project",
         ...     session_id="abc-123",
-        ...     project_path="/home/user/project"
+        ...     project_path="/home/user/project",
+        ...     ask=lambda req: PermissionResponse(...)
         ... )
     """
 
@@ -87,6 +90,11 @@ class ToolContext(BaseModel):
     # 这里简化为布尔检查
     _abort: bool = PrivateAttr(default=False)
 
+    # 【技术点】权限请求回调
+    # 使用 Callable 定义回调函数类型
+    # 工具可以通过此回调请求用户批准
+    _ask: Optional[Callable[[Dict[str, Any]], Any]] = PrivateAttr(default=None)
+
     @property
     def is_aborted(self) -> bool:
         """检查是否被中止"""
@@ -95,6 +103,55 @@ class ToolContext(BaseModel):
     def abort(self) -> None:
         """中止执行"""
         self._abort = True
+
+    def set_ask_callback(self, ask_fn: Callable[[Dict[str, Any]], Any]) -> None:
+        """设置权限请求回调
+
+        【依赖注入】允许外部注入权限处理逻辑
+
+        Args:
+            ask_fn: 权限请求回调函数
+                    接收权限请求字典，返回响应
+
+        Examples:
+            >>> def my_ask(request):
+            ...     # 处理权限请求
+            ...     return PermissionResponse(...)
+            >>> context.set_ask_callback(my_ask)
+        """
+        self._ask = ask_fn
+
+    async def ask(self, request: Dict[str, Any]) -> Any:
+        """请求权限批准
+
+        【核心方法】工具调用此方法请求用户批准
+
+        Args:
+            request: 权限请求字典，包含：
+                     - permission: 权限名称
+                     - patterns: 匹配模式列表
+                     - always: 总是允许模式列表
+
+        Returns:
+            权限响应（类型由回调函数决定）
+
+        Raises:
+            RuntimeError: 未设置 ask 回调时调用
+
+        Examples:
+            >>> # 在工具中使用
+            >>> await context.ask({
+            ...     "permission": "bash",
+            ...     "patterns": ["git status"],
+            ...     "always": ["git *"]
+            ... })
+        """
+        if self._ask is None:
+            raise RuntimeError(
+                "ToolContext.ask() 未设置回调函数。"
+                "请在创建 context 后调用 set_ask_callback() 设置回调。"
+            )
+        return await self._ask(request)
 
 
 # ============================================================

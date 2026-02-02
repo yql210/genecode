@@ -351,60 +351,121 @@ class WriteTool(Tool):
             )
 ```
 
-### Bash 工具
+### Bash 工具（集成命令解析器 - Phase 4）
 
 ```python
+# genecode/core/tool/tools/bash.py (Phase 4 更新)
+
 @register_tool
 class BashTool(Tool):
-    """执行命令工具"""
+    """执行命令工具（集成命令解析和权限检查）"""
 
     name = "bash"
     description = "执行 shell 命令"
     input_schema = BashInput
     permission_required = True
 
+    def __init__(self):
+        """初始化 Bash 工具
+
+        【Phase 4 新增】集成命令解析器组件
+        """
+        super().__init__()
+        self.parser = BashCommandParser()      # 命令语法解析器
+        self.extractor = AccessPatternExtractor()  # 访问模式提取器
+
     async def execute(
         self,
         input: BashInput,
         context: ToolContext
     ) -> ToolOutput:
-        """执行命令"""
+        """执行命令（集成解析和权限检查）
+
+        【Phase 4 执行流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ 输入: command="git status", cwd="/project"                ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 1: 解析命令为语法树                                ║
+        ║   → tree = self.parser.parse(command)                   ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 2: 提取访问模式                                    ║
+        ║   → access_info = extractor.extract_from_command(tree)    ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 3: 目录权限检查（外部目录访问）                    ║
+        ║   → if directories: await context.ask(...)               ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 4: Bash 命令权限检查                               ║
+        ║   → if patterns: await context.ask(...)                  ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 5: 执行命令                                        ║
+        ║   → process = await subprocess_shell(...)              ║
+        ╚════════════════════════════════════════════════════════════╝
+        """
         try:
-            import subprocess
+            # Step 1: 解析命令
+            tree = self.parser.parse(input.command)
 
-            # 1. 执行命令
-            result = subprocess.run(
+            # Step 2: 提取访问模式
+            access_info = self.extractor.extract_from_command(
+                tree, context.cwd
+            )
+
+            # Step 3: 目录权限检查（外部目录访问）
+            if access_info.directories:
+                await context.ask({
+                    "permission": "external_directory",
+                    "patterns": access_info.directories,
+                    "always": [str(Path(d).parent) + "*" for d in access_info.directories],
+                })
+
+            # Step 4: Bash 命令权限检查
+            if access_info.patterns:
+                await context.ask({
+                    "permission": "bash",
+                    "patterns": access_info.patterns,
+                    "always": access_info.always,
+                })
+
+            # Step 5: 执行命令
+            import asyncio.subprocess
+            process = await asyncio.subprocess.create_subprocess_shell(
                 input.command,
-                shell=True,
                 cwd=context.cwd,
-                capture_output=True,
-                text=True,
-                timeout=input.timeout
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
             )
 
-            # 2. 构建输出
-            output = []
-            if result.stdout:
-                output.append(result.stdout)
-            if result.stderr:
-                output.append(f"stderr: {result.stderr}")
-            output.append(f"返回码: {result.returncode}")
+            stdout, stderr = await process.communicate()
 
-            # 3. 返回结果
-            return ToolOutput.success_result(
-                "\n".join(output),
-                return_code=result.returncode
-            )
+            if process.returncode == 0:
+                return ToolOutput.success_result(stdout.decode())
+            else:
+                return ToolOutput.error_result(stderr.decode())
 
-        except subprocess.TimeoutExpired:
-            return ToolOutput.error_result(
-                f"命令执行超时（{input.timeout}秒）"
-            )
+        except asyncio.TimeoutError:
+            return ToolOutput.error_result(f"命令超时")
         except Exception as e:
-            return ToolOutput.error_result(
-                f"命令执行失败: {str(e)}"
-            )
+            return ToolOutput.error_result(f"执行失败: {str(e)}")
 ```
+
+**【技术点】编译原理在命令解析中的应用**
+
+1. **词法分析 (Lexical Analysis)**
+   - tree-sitter 自动将命令字符串分解为 token
+   - 例如: "git status" → ["git", "status"]
+
+2. **语法分析 (Syntax Analysis)**
+   - 根据 Bash grammar 规则构建语法树
+   - 树形结构表示命令的语法关系
+
+3. **语义分析 (Semantic Analysis)**
+   - 提取访问模式（目录、命令模式）
+   - 检查项目边界
+
+**【相关文件】**
+- `genecode/core/tool/parser/arity.py` - BashArity 元数系统
+- `genecode/core/tool/parser/bash.py` - Tree-sitter 解析器
+- `genecode/core/tool/parser/extractor.py` - 访问模式提取器
 
 ### Glob 工具
 

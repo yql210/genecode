@@ -115,7 +115,12 @@ genecode/
 ├── core/
 │   ├── agent/         # Agent system (5 agent types, AgentFactory)
 │   ├── llm/           # LLM providers (Anthropic, streaming support)
-│   ├── tool/          # Tool system (base, registry, implementations)
+│   ├── tool/          # Tool system
+│   │   ├── parser/    # Command parser (Phase 4 - complete)
+│   │   │   ├── arity.py       # BashArity system for command prefix generation
+│   │   │   ├── bash.py        # Tree-sitter Bash parser
+│   │   │   └── extractor.py   # Access pattern extractor
+│   │   └── tools/     # Core tools (5 tools)
 │   ├── agent/         # Agent router for automatic agent selection
 │   ├── subagent/      # Subagent system for task delegation
 │   ├── todo/          # TODO management system
@@ -523,3 +528,74 @@ ACP module includes comprehensive tests:
 - `tests/unit/test_acp_agent.py` - Agent interface
 - `tests/unit/test_acp_events.py` - Event mapping
 - `tests/unit/test_acp_adapter.py` - Tool adaptation
+
+## Bash Command Parser (Phase 4)
+
+GeneCode implements intelligent Bash command parsing using tree-sitter for precise permission control.
+
+### Parser Architecture
+
+```
+genecode/core/tool/parser/
+├── __init__.py      # Module exports
+├── arity.py         # BashArity - Command arity definitions
+├── bash.py          # BashCommandParser - Tree-sitter wrapper
+└── extractor.py     # AccessPatternExtractor - Pattern extraction
+```
+
+### Key Components
+
+1. **BashArity** (`arity.py`):
+   - Command arity dictionary mapping commands to token counts
+   - `prefix(tokens)` - Generates permission pattern prefix
+   - Example: `["git", "status"]` → `"git status *"`
+
+2. **BashCommandParser** (`bash.py`):
+   - Tree-sitter Bash language parser
+   - `parse(command)` - Converts command to syntax tree
+   - `extract_commands(tree)` - Extracts command tokens from tree
+
+3. **AccessPatternExtractor** (`extractor.py`):
+   - Extracts access patterns from parsed commands
+   - Directory access detection (project boundary check)
+   - Command pattern generation for permission matching
+   - Returns `AccessInfo` with directories, patterns, always-allowed patterns
+
+### Integration with BashTool
+
+The updated BashTool integrates parsing before execution:
+
+```python
+async def execute(self, input: BashInput, context: ToolContext) -> ToolOutput:
+    # 1. Parse command
+    tree = self.parser.parse(input.command)
+
+    # 2. Extract access patterns
+    access_info = self.extractor.extract_from_command(tree, cwd)
+
+    # 3. Check directory permissions
+    if access_info.directories:
+        await context.ask({"permission": "external_directory", ...})
+
+    # 4. Check bash permissions
+    if access_info.patterns:
+        await context.ask({"permission": "bash", ...})
+
+    # 5. Execute command
+    ...
+```
+
+### Technical Points
+
+- **Compilation Principles**: Lexical analysis, syntax analysis, syntax tree traversal
+- **Algorithm Design**: Arity prefix generation (longest match first)
+- **Path Processing**: Relative → absolute path resolution, project boundary detection
+
+### Testing
+
+Parser module includes 23 comprehensive tests:
+- `tests/core/tool/parser/test_bash_parser.py`
+  - BashArity tests (6 tests)
+  - BashCommandParser tests (6 tests)
+  - AccessPatternExtractor tests (9 tests)
+  - Integration tests (2 tests)

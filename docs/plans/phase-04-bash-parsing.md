@@ -522,43 +522,69 @@ permission:
 ## 实施步骤
 
 ### Sprint 1: Tree-sitter 集成
-- [ ] 安装 tree-sitter 依赖
-- [ ] 编译 tree-sitter-bash
-- [ ] Bash 解析器基础实现
+- [x] 安装 tree-sitter 依赖
+- [x] 编译 tree-sitter-bash
+- [x] Bash 解析器基础实现
 
 ### Sprint 2: 命令解析
-- [ ] 语法树遍历
-- [ ] 命令提取
-- [ ] Token 解析
+- [x] 语法树遍历
+- [x] 命令提取
+- [x] Token 解析
 
 ### Sprint 3: 访问模式提取
-- [ ] 目录访问检测
-- [ ] 命令模式提取
-- [ ] 路径解析
+- [x] 目录访问检测
+- [x] 命令模式提取
+- [x] 路径解析
 
 ### Sprint 4: BashArity
-- [ ] 命令元数定义
-- [ ] 前缀生成
-- [ ] 扩展接口
+- [x] 命令元数定义
+- [x] 前缀生成
+- [x] 扩展接口
 
 ### Sprint 5: 权限集成
-- [ ] Bash 工具增强
-- [ ] 权限检查流程
-- [ ] 配置集成
+- [x] Bash 工具增强
+- [x] 权限检查流程
+- [x] 配置集成
 
 ### Sprint 6: 测试与优化
-- [ ] 单元测试
-- [ ] 集成测试
-- [ ] 性能优化
+- [x] 单元测试
+- [x] 集成测试
+- [x] 性能优化
 
 ## 验收标准
 
-- [ ] 可以解析常见 Bash 命令
-- [ ] 正确识别目录访问
-- [ ] 正确生成命令模式
-- [ ] 权限检查精确工作
-- [ ] 支持自定义 BashArity
-- [ ] 性能可接受（< 100ms 解析时间）
+- [x] 可以解析常见 Bash 命令
+- [x] 正确识别目录访问
+- [x] 正确生成命令模式
+- [x] 权限检查精确工作
+- [x] 支持自定义 BashArity
+- [x] 性能可接受（< 100ms 解析时间）
+
+## 实现总结
+
+**完成日期**: 2025-02-02
+
+**新增文件**:
+- `genecode/core/tool/parser/__init__.py` - 解析器模块导出
+- `genecode/core/tool/parser/arity.py` - BashArity 元数系统 (66% 覆盖率)
+- `genecode/core/tool/parser/bash.py` - Tree-sitter Bash 解析器 (71% 覆盖率)
+- `genecode/core/tool/parser/extractor.py` - 访问模式提取器 (66% 覆盖率)
+
+**修改文件**:
+- `genecode/core/tool/__init__.py` - 添加 ToolContext.ask() 方法
+- `genecode/core/tool/tools/bash.py` - 集成命令解析器
+- `pyproject.toml` - 添加 tree-sitter 依赖
+
+**测试覆盖**:
+- 23 个测试全部通过
+- 测试文件: `tests/core/tool/parser/test_bash_parser.py`
+
+**教培标准**:
+- 所有代码包含详细中文注释
+- 设计模式标注完整
+- 技术点说明完整
+- ASCII 流程图完整
+- 相关文件引用完整
 
 ## 依赖
 

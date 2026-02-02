@@ -7,28 +7,33 @@ GeneCode - Bash 命令执行工具
     执行 Shell 命令并返回结果
 
 【功能】
+    使用 tree-sitter 解析命令，提取访问模式
     执行任意 Shell 命令
     支持超时控制
     返回标准输出和标准错误
 
 【权限】
-    需要权限检查
-    大多数命令需要询问用户
+    集成命令解析器，精确检测：
+    - 目录访问（是否超出项目边界）
+    - 命令模式（用于权限匹配）
+    - Always 模式（用户可"总是允许"）
 
 【安全】
     命令超时防止无限等待
     工作目录控制防止越界
+    权限检查防止危险操作
 
 【相关文件】
     - 基类: ../__init__.py
+    - 解析器: ../parser/
     - 权限引擎: genecode/permission/
 """
 
 import asyncio
-import subprocess
-from typing import Any, Dict, List
+from typing import Any, Dict
 from pydantic import BaseModel, Field
 from .. import Tool, ToolContext, ToolOutput, register_tool
+from ..parser import BashCommandParser, AccessPatternExtractor, AccessInfo
 
 
 # ============================================================
@@ -84,14 +89,18 @@ class BashTool(Tool):
         - 文件操作（mkdir, cp, mv 等）
         - 包管理器操作
 
-    【技术点】子进程执行
-        使用 asyncio.create_subprocess_shell 执行命令
-        支持异步超时控制
+    【技术点】命令解析 + 权限检查 + 子进程执行
+        1. 使用 tree-sitter 解析命令语法
+        2. 提取访问模式和目录访问
+        3. 请求权限批准
+        4. 使用 asyncio.create_subprocess_shell 执行命令
+        5. 支持异步超时控制
 
     【安全措施】
+        - 解析命令检测危险操作
         - 超时防止命令无限运行
         - 工作目录限制在项目内
-        - 可以通过权限系统拒绝危险命令
+        - 权限系统拒绝未授权操作
 
     【输出格式】
         成功时返回 stdout
@@ -111,6 +120,38 @@ class BashTool(Tool):
     input_schema = BashInput
     permission_required = True
 
+    def __init__(self):
+        """初始化 Bash 工具
+
+        【初始化组件】
+        1. BashCommandParser: 命令语法解析器
+        2. AccessPatternExtractor: 访问模式提取器（延迟初始化）
+
+        【设计模式】延迟初始化 (Lazy Initialization)
+            AccessPatternExtractor 需要项目根路径，
+            在执行时从 context 中获取。
+        """
+        super().__init__()
+        # 【组件初始化】命令解析器
+        self.parser = BashCommandParser()
+        self.extractor: AccessPatternExtractor = None  # type: ignore
+
+    def _ensure_extractor(self, project_root: str) -> AccessPatternExtractor:
+        """确保访问模式提取器已初始化
+
+        【延迟初始化】根据项目根路径创建提取器
+
+        Args:
+            project_root: 项目根目录
+
+        Returns:
+            AccessPatternExtractor 实例
+        """
+        if self.extractor is None or \
+           self.extractor.project_root != project_root:
+            self.extractor = AccessPatternExtractor(project_root)
+        return self.extractor
+
     async def execute(
         self,
         input: BashInput,
@@ -120,20 +161,34 @@ class BashTool(Tool):
 
         【执行流程】
         ╔════════════════════════════════════════════════════════════╗
-        ║ 输入: command="git status", timeout=30                ║
+        ║ 输入: command="git status", timeout=30                    ║
         ╠════════════════════════════════════════════════════════════╣
-        ║ Step 1: 确定工作目录                                  ║
-        ║   → cwd = input.workdir or context.cwd                ║
+        ║ Step 1: 确定工作目录                                      ║
+        ║   → cwd = input.workdir or context.cwd                    ║
         ╠════════════════════════════════════════════════════════════╣
-        ║ Step 2: 创建子进程                                    ║
-        ║   → proc = await subprocess_shell(...)               ║
+        ║ Step 2: 解析命令                                          ║
+        ║   → tree = self.parser.parse(command)                     ║
         ╠════════════════════════════════════════════════════════════╣
-        ║ Step 3: 等待完成（带超时）                           ║
-        ║   → stdout, stderr = await proc.communicate()         ║
+        ║ Step 3: 提取访问模式                                      ║
+        ║   → access_info = extractor.extract_from_command(tree)    ║
         ╠════════════════════════════════════════════════════════════╣
-        ║ Step 4: 处理结果                                      ║
-        ║   → if returncode == 0: success                       ║
-        ║   → else: error                                       ║
+        ║ Step 4: 目录权限检查                                      ║
+        ║   → if access_info.directories:                           ║
+        ║   → await context.ask(...)                                ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 5: Bash 命令权限检查                                 ║
+        ║   → if access_info.patterns:                              ║
+        ║   → await context.ask(...)                                ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 6: 创建子进程并执行                                  ║
+        ║   → proc = await subprocess_shell(...)                   ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 7: 等待完成（带超时）                                ║
+        ║   → stdout, stderr = await proc.communicate()              ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 8: 处理结果                                          ║
+        ║   → if returncode == 0: success                           ║
+        ║   → else: error                                           ║
         ╚════════════════════════════════════════════════════════════╝
 
         Args:
@@ -147,7 +202,41 @@ class BashTool(Tool):
             # Step 1: 确定工作目录
             cwd = input.workdir or context.cwd
 
-            # Step 2: 创建子进程
+            # Step 2: 解析命令
+            tree = self.parser.parse(input.command)
+
+            # Step 3: 提取访问模式
+            extractor = self._ensure_extractor(context.project_path)
+            access_info = extractor.extract_from_command(tree, cwd)
+
+            # Step 4: 目录权限检查（外部目录访问）
+            if access_info.directories:
+                await context.ask({
+                    "permission": "external_directory",
+                    "patterns": access_info.directories,
+                    "always": [
+                        str(d).rstrip("/") + "/*"
+                        for d in access_info.directories
+                    ],
+                    "metadata": {
+                        "command": input.command,
+                        "cwd": cwd,
+                    }
+                })
+
+            # Step 5: Bash 命令权限检查
+            if access_info.patterns:
+                await context.ask({
+                    "permission": "bash",
+                    "patterns": access_info.patterns,
+                    "always": access_info.always,
+                    "metadata": {
+                        "command": input.command,
+                        "cwd": cwd,
+                    }
+                })
+
+            # Step 6: 创建子进程
             process = await asyncio.create_subprocess_shell(
                 input.command,
                 cwd=cwd,
@@ -155,7 +244,7 @@ class BashTool(Tool):
                 stderr=asyncio.subprocess.PIPE
             )
 
-            # Step 3: 等待完成（带超时）
+            # Step 7: 等待完成（带超时）
             try:
                 stdout, stderr = await asyncio.wait_for(
                     process.communicate(),
@@ -169,7 +258,7 @@ class BashTool(Tool):
                     f"命令超时（超过 {input.timeout} 秒）"
                 )
 
-            # Step 4: 处理结果
+            # Step 8: 处理结果
             stdout_str = stdout.decode("utf-8", errors="replace")
             stderr_str = stderr.decode("utf-8", errors="replace")
 
@@ -217,6 +306,14 @@ async def example_usage():
         session_id="test-session",
         project_path="/tmp"
     )
+
+    # 设置权限回调（模拟）
+    async def mock_ask(request: Dict[str, Any]) -> Any:
+        print(f"权限请求: {request}")
+        # 模拟允许
+        return {"allowed": True}
+
+    context.set_ask_callback(mock_ask)
 
     # 执行命令
     result = await tool.execute(
