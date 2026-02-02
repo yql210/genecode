@@ -10,12 +10,12 @@
 
 | 文档 | 内容 | 预计阅读时间 |
 |------|------|-------------|
-| [01. 核心概念](./01-core-concepts.md) | LangChain/LangGraph 架构、AI Agent 设计模式 | 30 min |
+| [01. 核心概念](./01-core-concepts.md) | LangChain/LangGraph 架构、AI Agent 设计模式、ACP 协议 | 35 min |
 | [02. LLM 抽象层](./02-llm-implementation.md) | 多提供商支持、流式响应、工具调用 | 25 min |
 | [03. 工具系统](./03-tool-system.md) | 工具接口设计、权限控制、注册机制 | 30 min |
 | [04. 代理编排](./04-agent-orchestration.md) | Agent 实现、工作流设计、状态管理 | 35 min |
 | [05. 会话与权限](./05-session-permission.md) | 会话管理、权限引擎、配置系统 | 25 min |
-| [06. 设计模式](./06-design-patterns.md) | 策略/工厂/责任链/状态机/命令/外观模式实战 | 35 min |
+| [06. 设计模式](./06-design-patterns.md) | 策略/工厂/责任链/状态机/命令/外观/适配器模式实战 | 40 min |
 | [07. 面试题库](./07-interview-questions.md) | 55 道面试题（含答案解析） | 60 min |
 | [08. CLI 客户端](./08-cli-client.md) | Typer + Rich CLI 实现完整指南 | 40 min |
 | [示例代码](./examples/) | Jupyter Notebook 实战示例 | - |
@@ -31,12 +31,18 @@
 │  ─────────                  ─────────                  ───────── │
 │                                                                 │
 │  01.核心概念  ──────►  02.LLM抽象  ──────►  06.设计模式        │
-│       │                      │                      │           │
-│       ▼                      ▼                      ▼           │
-│  03.工具系统  ──────►  04.代理编排  ──────►  08.CLI客户端      │
-│       │                      │                      │           │
-│       ▼                      ▼                      ▼           │
-│  05.会话权限  ──────►  示例代码实践  ──────►  07.面试题库        │
+│   (含ACP协议)                    │                      │           │
+│       │                      ▼                      ▼           │
+│       ▼                 03.工具系统  ──────►  08.CLI客户端      │
+│  03.工具系统                │                      │           │
+│       │                      ▼                      ▼           │
+│       ▼                 04.代理编排  ──────►  ACP协议实践       │
+│  05.会话权限                │                      │           │
+│       │                      ▼                      ▼           │
+│       ▼                 05.会话权限  ──────►  07.面试题库        │
+│  示例代码实践              │                                   │
+│                          ▼                                   │
+│                    示例代码实践                               │
 │                                                                 │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -58,6 +64,12 @@ genecode/
 │   ├── llm/            → 对应 02.LLM抽象
 │   ├── tool/           → 对应 03.工具系统
 │   └── graph/          → 对应 04.代理编排
+├── genecode/acp/       → 对应 01.核心概念 (ACP 协议模块)
+│   ├── types.py        → ACP 类型定义
+│   ├── session.py      → ACP 会话管理（装饰器模式）
+│   ├── agent.py        → ACP Agent 接口
+│   ├── events.py       → 事件映射系统
+│   └── adapter.py      → 工具适配器（适配器模式）
 ├── genecode/session/   → 对应 05.会话与权限
 ├── genecode/permission/→ 对应 05.会话与权限
 ├── genecode/config/    → 对应 05.会话与权限
@@ -70,7 +82,7 @@ genecode/
 - **LangChain**: v0.3+
 - **LangGraph**: v0.2+
 - **Python**: 3.11+
-- **GeneCode**: Phase 1 MVP
+- **GeneCode**: Phase 3 Complete (含 ACP 协议支持)
 
 ---
 

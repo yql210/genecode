@@ -9,6 +9,9 @@
 - [6.5 命令模式](#65-命令模式)
 - [6.6 外观模式](#66-外观模式)
 - [6.7 其他常用模式](#67-其他常用模式)
+- [6.8 适配器模式](#68-适配器模式)
+- [6.9 装饰器模式](#69-装饰器模式)
+- [6.10 ACP 模块设计模式总结](#610-acp-模块设计模式总结)
 
 ---
 
@@ -1050,7 +1053,597 @@ class Tool(ABC):
 
 ---
 
-## 小结与思考
+## 6.8 适配器模式
+
+### 定义
+
+**适配器模式**：将一个类的接口转换成客户期望的另一个接口，使得原本不兼容的类可以一起工作。
+
+### 在 ACP 模块中的应用
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│              适配器模式：工具格式转换                              │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  内部工具接口                                                    │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  class ReadTool(Tool):                                  │   │
+│  │      name = "read"                                      │   │
+│  │      async def execute(self, input, context):           │   │
+│  │          return ToolOutput(...)                         │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                          │                                       │
+│                          │ 适配器                                │
+│                          ▼                                       │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  ACPToolAdapter.to_acp_tool(tool)                       │   │
+│  │    - 提取 name, description                             │   │
+│  │    - 生成 input_schema (JSON Schema)                    │   │
+│  │    - 映射 tool_kind (read/write/execute/...)            │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                          │                                       │
+│                          ▼                                       │
+│  ACP 标准格式                                                    │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  {                                                       │   │
+│  │    "name": "read",                                      │   │
+│  │    "description": "...",                                │   │
+│  │    "inputSchema": { "type": "object", ... },            │   │
+│  │    "kind": "read"                                       │   │
+│  │  }                                                       │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### 代码实现
+
+```python
+from genecode.core.tool import Tool
+from genecode.acp.types import ACPTool, ToolKind
+
+class ACPToolAdapter:
+    """ACP 工具适配器
+
+    【设计模式】适配器模式
+        将内部 Tool 接口转换为 ACP 标准格式
+
+    【职责】
+        1. 接口转换：Tool → ACPTool
+        2. Schema 生成：Pydantic → JSON Schema
+        3. 类型映射：工具分类 → ToolKind
+
+    【技术点】JSON Schema 生成
+        使用 Pydantic 的 model_json_schema() 自动生成
+    """
+
+    def to_acp_tool(self, tool: Tool) -> ACPTool:
+        """转换为 ACP 工具格式
+
+        Args:
+            tool: 内部工具实例
+
+        Returns:
+            ACPTool: ACP 标准格式的工具定义
+
+        Examples:
+            >>> adapter = ACPToolAdapter()
+            >>> acp_tool = adapter.to_acp_tool(ReadTool())
+            >>> print(acp_tool.kind)
+            ToolKind.READ
+        """
+        # 提取基本信息
+        name = tool.name
+        description = tool.description
+
+        # 生成输入 Schema
+        input_schema = self._generate_input_schema(tool)
+
+        # 映射工具类型
+        kind = self._map_tool_kind(tool)
+
+        return ACPTool(
+            name=name,
+            description=description,
+            input_schema=input_schema,
+            kind=kind
+        )
+
+    def _generate_input_schema(self, tool: Tool) -> dict:
+        """生成输入 JSON Schema
+
+        【技术点】Pydantic Schema 生成
+            使用 Pydantic 内置方法自动生成符合 JSON Schema 的格式
+        """
+        # 获取工具的输入类型
+        input_type = tool.get_input_type()
+
+        # 生成 JSON Schema
+        schema = input_type.model_json_schema()
+
+        # 移除不需要的字段
+        schema.pop("title", None)
+        schema.pop("description", None)
+
+        return schema
+
+    def _map_tool_kind(self, tool: Tool) -> ToolKind:
+        """映射工具类型
+
+        【技术点】工具分类
+            根据工具名称和权限类型推断 ACP 工具分类
+        """
+        # 读取类工具
+        if tool.name in ("read", "glob", "grep"):
+            return ToolKind.READ
+
+        # 写入类工具
+        if tool.name in ("write", "edit"):
+            return ToolKind.EDIT
+
+        # 执行类工具
+        if tool.name in ("bash",):
+            return ToolKind.EXECUTE
+
+        # 搜索类工具
+        if tool.name in ("search",):
+            return ToolKind.SEARCH
+
+        # 默认为执行类
+        return ToolKind.EXECUTE
+
+
+# 使用示例
+def list_acp_tools() -> list[ACPTool]:
+    """列出所有 ACP 工具
+
+    【执行流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ Step 1: 获取工具注册表                                     ║
+        ║ Step 2: 创建适配器                                         ║
+        ║ Step 3: 遍历所有工具                                       ║
+        ║ Step 4: 转换为 ACP 格式                                     ║
+        ╚════════════════════════════════════════════════════════════╝
+    """
+    from genecode.core.tool import get_tool_registry
+
+    registry = get_tool_registry()
+    adapter = ACPToolAdapter()
+
+    acp_tools = []
+    for tool in registry.list_tools():
+        acp_tool = adapter.to_acp_tool(tool)
+        acp_tools.append(acp_tool)
+
+    return acp_tools
+```
+
+### 适配器模式的优点
+
+| 优点 | 说明 |
+|------|------|
+| **解耦** | 内部实现与外部协议解耦 |
+| **复用** | 现有类无需修改即可复用 |
+| **灵活** | 可以适配多个目标接口 |
+| **透明** | 客户端无需知道适配过程 |
+
+### 类适配器 vs 对象适配器
+
+```python
+# 类适配器（多重继承）
+class ClassAdapter(Tool, ACPTool):
+    """类适配器
+
+    【缺点】Python 不推荐多重继承
+    """
+    def __init__(self, tool: Tool):
+        self._tool = tool
+
+    def to_acp_format(self):
+        # 直接访问内部实现
+        return self._convert()
+
+
+# 对象适配器（组合）- 推荐
+class ObjectAdapter:
+    """对象适配器
+
+    【优点】使用组合，更灵活
+    """
+    def __init__(self, tool: Tool):
+        self._tool = tool  # 组合
+
+    def to_acp_format(self):
+        # 通过公开接口访问
+        return self._convert()
+```
+
+### 适配器 vs 桥接 vs 装饰器
+
+| 模式 | 目的 | 时机 | ACP 中的应用 |
+|------|------|------|-------------|
+| **适配器** | 接口转换 | 接口不兼容 | Tool → ACPTool |
+| **桥接** | 分离抽象与实现 | 需要独立变化 | Provider 抽象 |
+| **装饰器** | 动态添加功能 | 运行时扩展 | ACPSession |
+
+---
+
+## 6.9 装饰器模式
+
+### 定义
+
+**装饰器模式**：动态地给对象添加额外的职责，比继承更灵活。
+
+### 在 ACP 模块中的应用
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│            装饰器模式：ACP 会话扩展                                │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  原始对象                                                        │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  class Session:                                         │   │
+│  │      id: str                                            │   │
+│  │      messages: list[Message]                            │   │
+│  │      add_message()                                      │   │
+│  │      get_messages()                                     │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                          │                                       │
+│                          │ 装饰                                  │
+│                          ▼                                       │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  class ACPSession:                                      │   │
+│  │      _session: Session  ← 组合原对象                     │   │
+│  │                                                          │   │
+│  │      # 新增属性                                           │   │
+│  │      mcp_servers: list[McpServerConfig]                 │   │
+│  │      model: ModelConfig                                 │   │
+│  │      mode_id: str                                       │   │
+│  │                                                          │   │
+│  │      # 代理方法                                           │   │
+│  │      @property                                          │   │
+│  │      def id(self): return self._session.id              │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### 代码实现
+
+```python
+from genecode.session import Session
+from genecode.acp.types import McpServerConfig, ModelConfig
+
+class ACPSession:
+    """ACP 会话装饰器
+
+    【设计模式】装饰器模式
+        在不修改原 Session 类的情况下添加 ACP 特性
+
+    【优势】
+        - 保持原类不变（开闭原则）
+        - 动态组合功能
+        - 可以多层装饰
+
+    【技术点】属性代理
+        使用 @property 将属性访问代理到原对象
+    """
+
+    def __init__(self, session: Session):
+        """初始化装饰器
+
+        Args:
+            session: 被装饰的原始会话
+        """
+        self._session = session
+
+        # ACP 特有属性
+        self._mcp_servers: list[McpServerConfig] = []
+        self._model: ModelConfig | None = None
+        self._mode_id: str | None = None
+
+    # ========== 代理到原对象的属性 ==========
+
+    @property
+    def id(self) -> str:
+        """会话 ID（代理）"""
+        return self._session.id
+
+    @property
+    def messages(self) -> list[Message]:
+        """消息列表（代理）"""
+        return self._session.messages
+
+    def add_message(self, message: Message) -> None:
+        """添加消息（代理）"""
+        self._session.add_message(message)
+
+    def get_messages(self) -> list[Message]:
+        """获取消息（代理）"""
+        return self._session.get_messages()
+
+    # ========== ACP 特有属性 ==========
+
+    @property
+    def mcp_servers(self) -> list[McpServerConfig]:
+        """MCP 服务器配置"""
+        return self._mcp_servers
+
+    @mcp_servers.setter
+    def mcp_servers(self, value: list[McpServerConfig]):
+        self._mcp_servers = value
+
+    @property
+    def model(self) -> ModelConfig | None:
+        """模型配置"""
+        return self._model
+
+    @model.setter
+    def model(self, value: ModelConfig | None):
+        self._model = value
+
+    @property
+    def mode_id(self) -> str | None:
+        """Agent 模式 ID"""
+        return self._mode_id
+
+    @mode_id.setter
+    def mode_id(self, value: str | None):
+        self._mode_id = value
+
+    # ========== ACP 特有方法 ==========
+
+    def to_acp_state(self) -> ACPSessionState:
+        """转换为 ACP 会话状态
+
+        Returns:
+            ACP 标准格式的会话状态
+        """
+        return ACPSessionState(
+            session_id=self.id,
+            cwd=self._session.cwd,  # 假设 Session 有 cwd 属性
+            mcp_servers=self.mcp_servers,
+            model=self.model,
+            mode_id=self.mode_id
+        )
+
+
+# 使用示例
+def create_acp_session() -> ACPSession:
+    """创建 ACP 会话
+
+    【执行流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ Step 1: 创建原始 Session                                   ║
+        ║ Step 2: 用 ACPSession 装饰                                ║
+        ║ Step 3: 设置 ACP 属性                                      ║
+        ║ Step 4: 可以同时使用原方法和 ACP 方法                       ║
+        ╚════════════════════════════════════════════════════════════╝
+    """
+    from genecode.session import SessionManager
+
+    # 创建原始会话
+    manager = SessionManager()
+    base_session = manager.create_session()
+
+    # 装饰为 ACP 会话
+    acp_session = ACPSession(base_session)
+
+    # 设置 ACP 属性
+    acp_session.model = ModelConfig(
+        provider="anthropic",
+        model="claude-sonnet-4"
+    )
+    acp_session.mode_id = "build"
+
+    # 可以使用原方法
+    acp_session.add_message(Message(
+        role="user",
+        content="Hello"
+    ))
+
+    # 也可以使用 ACP 方法
+    acp_state = acp_session.to_acp_state()
+
+    return acp_session
+```
+
+### 装饰器模式 vs 继承
+
+```python
+# 继承方式
+class ACPSessionInheritance(Session):
+    """通过继承扩展
+
+    【缺点】
+        - 静态绑定，编译时确定
+        - 无法动态切换
+        - 类爆炸（多重继承）
+    """
+    def __init__(self):
+        super().__init__()
+        self.mcp_servers = []
+
+
+# 装饰器方式（推荐）
+class ACPSession:
+    """通过装饰器扩展
+
+    【优点】
+        - 动态组合，运行时决定
+        - 可以多层装饰
+        - 保持原类纯净
+    """
+    def __init__(self, session: Session):
+        self._session = session
+        self.mcp_servers = []
+```
+
+### 多层装饰器
+
+```python
+class LoggingSession:
+    """日志装饰器"""
+    def __init__(self, session: Session):
+        self._session = session
+
+    def add_message(self, message: Message):
+        print(f"[LOG] Adding message: {message.content[:20]}...")
+        self._session.add_message(message)
+
+
+class CachedSession:
+    """缓存装饰器"""
+    def __init__(self, session: Session):
+        self._session = session
+        self._cache = {}
+
+    def get_messages(self) -> list[Message]:
+        if "messages" not in self._cache:
+            self._cache["messages"] = self._session.get_messages()
+        return self._cache["messages"]
+
+
+# 多层装饰
+def create_decorated_session():
+    """创建多层装饰的会话"""
+    base = Session()
+
+    # 第一层：添加日志
+    logged = LoggingSession(base)
+
+    # 第二层：添加缓存
+    cached = CachedSession(logged)
+
+    # 第三层：添加 ACP 支持
+    acp = ACPSession(cached)
+
+    return acp
+```
+
+### Python 装饰器语法糖
+
+```python
+# 函数装饰器
+def log_calls(func):
+    """记录函数调用"""
+    def wrapper(*args, **kwargs):
+        print(f"Calling {func.__name__}")
+        return func(*args, **kwargs)
+    return wrapper
+
+
+@log_calls
+def my_function():
+    """被装饰的函数"""
+    pass
+
+
+# 等价于
+# my_function = log_calls(my_function)
+
+
+# 类装饰器
+def add_acp_support(cls):
+    """为类添加 ACP 支持"""
+    class ACPCls(cls):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.mcp_servers = []
+    return ACPCls
+
+
+@add_acp_support
+class MySession(Session):
+    pass
+```
+
+---
+
+## 6.10 ACP 模块设计模式总结
+
+### 模式应用全景图
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│              ACP 模块设计模式全景图                               │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │         适配器模式 (Adapter)                             │   │
+│  │   Tool → ACPTool | Session → ACPState                   │   │
+│  │   genecode/acp/adapter.py                               │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                          │                                       │
+│                          ▼                                       │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │         装饰器模式 (Decorator)                           │   │
+│  │   Session → ACPSession (添加 ACP 属性)                  │   │
+│  │   genecode/acp/session.py                               │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                          │                                       │
+│                          ▼                                       │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │         外观模式 (Facade)                                │   │
+│  │   GeneCodeACPAgent - 统一 ACP 接口                      │   │
+│  │   genecode/acp/agent.py                                 │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                          │                                       │
+│                          ▼                                       │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │         单例模式 (Singleton)                             │   │
+│  │   get_acp_agent() | get_acp_session_manager()           │   │
+│  │   genecode/acp/agent.py | session.py                    │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                          │                                       │
+│                          ▼                                       │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │         工厂模式 (Factory)                               │   │
+│  │   AgentFactory | SessionManager                         │   │
+│  │   创建 Agent 和 Session                                 │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                          │                                       │
+│                          ▼                                       │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │         策略模式 (Strategy)                              │   │
+│  │   不同请求类型的处理策略                                 │   │
+│  │   initialize | new_session | prompt | cancel            │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### ACP 模式快速参考
+
+| 模式 | 文件 | 核心类/方法 | 用途 |
+|------|------|------------|------|
+| **适配器** | `adapter.py` | `ACPToolAdapter` | Tool → ACP 格式转换 |
+| **装饰器** | `session.py` | `ACPSession` | 为 Session 添加 ACP 属性 |
+| **外观** | `agent.py` | `GeneCodeACPAgent` | 统一 ACP 接口 |
+| **单例** | `agent.py` | `get_acp_agent()` | 全局唯一 Agent 实例 |
+| **工厂** | `agent.py` | `AgentFactory` | Agent 创建 |
+| **策略** | `agent.py` | 请求处理方法 | 不同请求的处理策略 |
+
+### 实战练习
+
+1. **适配器模式实践**
+   - 添加新的工具类型
+   - 实现自定义 Schema 生成器
+   - 扩展 ToolKind 映射
+
+2. **装饰器模式实践**
+   - 为 ACPSession 添加更多属性
+   - 实现多层装饰器
+   - 使用 Python 装饰器语法糖
+
+3. **综合应用**
+   - 实现 ACP 协议的扩展端点
+   - 添加新的事件类型
+   - 集成到 REST API
+
+---
 
 ### 设计模式总结表
 
@@ -1061,10 +1654,11 @@ class Tool(ABC):
 | **责任链模式** | 请求链式传递 | 权限检查 | ⭐⭐⭐⭐ |
 | **状态机模式** | 状态决定行为 | Agent 执行状态 | ⭐⭐⭐⭐ |
 | **命令模式** | 封装请求为对象 | CLI 命令 (run/session/config) | ⭐⭐⭐⭐⭐ |
-| **外观模式** | 简化子系统接口 | print_* 函数, main() | ⭐⭐⭐⭐⭐ |
-| **单例模式** | 全局唯一实例 | SessionManager, Console | ⭐⭐⭐⭐ |
-| **观察者模式** | 事件订阅/发布 | 日志、监控 | ⭐⭐⭐ |
-| **装饰器模式** | 动态添加功能 | @register_tool | ⭐⭐⭐⭐ |
+| **外观模式** | 简化子系统接口 | print_* 函数, main(), ACPAgent | ⭐⭐⭐⭐⭐ |
+| **单例模式** | 全局唯一实例 | SessionManager, Console, ACPAgent | ⭐⭐⭐⭐⭐ |
+| **观察者模式** | 事件订阅/发布 | 日志、监控、ACP 事件 | ⭐⭐⭐⭐ |
+| **装饰器模式** | 动态添加功能 | @register_tool, ACPSession | ⭐⭐⭐⭐⭐ |
+| **适配器模式** | 接口转换 | ACPToolAdapter, ACP 类型转换 | ⭐⭐⭐⭐⭐ |
 | **模板方法** | 算法骨架 | Tool.execute | ⭐⭐⭐ |
 
 ### 模式选择指南
@@ -1096,11 +1690,25 @@ class Tool(ABC):
 
 ### 面试准备要点
 
+**基础问题：**
 - 策略模式和工厂模式的区别？
 - 责任链模式如何实现？
 - 状态机在 LangGraph 中的应用？
 - 如何选择合适的设计模式？
 - 过度设计的问题？
+
+**ACP 模式相关问题：**
+- 适配器模式在 ACP 模块中如何应用？
+- 装饰器模式相比继承有什么优势？
+- ACPSession 为什么使用装饰器而不是继承？
+- 如何实现多层装饰器？
+- ACP 模块中使用了哪些设计模式？它们如何协同工作？
+
+**实战场景：**
+- 如何为 ACP 添加新的工具类型？
+- 如何扩展 ACP 协议支持新的事件？
+- 如何实现 ACP 会话的持久化？
+- 如何测试 ACP 模块的适配器？
 
 ---
 
