@@ -34,7 +34,7 @@ Phase 2: 服务器与多代理        ────  3-4 周
     ├── 待办/任务列表
     └── 会话文件持久化
            ↓
-Phase 3: ACP 协议              ────  2-3 周
+Phase 3: ACP 协议              ────  ✅ 2-3 周 (已完成)
     ├── ACP 会话状态管理
     ├── ACP Agent 接口
     ├── 事件映射和转换
@@ -106,7 +106,7 @@ Phase 6: 高级功能集成          ────  3-4 周
 
 ---
 
-### Phase 3: ACP 协议
+### Phase 3: ACP 协议 ✅ (已完成)
 
 **目标**: 实现标准化的客户端-代理通信协议
 
@@ -115,14 +115,20 @@ Phase 6: 高级功能集成          ────  3-4 周
 - `genecode/acp/session.py` - 会话管理
 - `genecode/acp/types.py` - 类型定义
 - `genecode/acp/events.py` - 事件映射
+- `genecode/acp/adapter.py` - 工具适配器
+- `genecode/server/routes/acp.py` - REST API 端点
 
 **验收标准**:
-- ACP Agent 接口完整实现
-- 会话管理正常工作
-- 事件正确映射和转换
-- 与 OpenCode 客户端兼容
+- ✅ ACP Agent 接口完整实现
+- ✅ 会话管理正常工作
+- ✅ 事件正确映射和转换
+- ✅ 与 OpenCode 客户端兼容
+- ✅ 60 个单元测试全部通过
+- ✅ 使用示例代码 (`examples/acp_example.py`)
 
 **预估时间**: 2-3 周
+
+**完成时间**: 2025-02-02
 
 ---
 
@@ -221,14 +227,16 @@ Phase 1 → Phase 2
 
 ## 总预估时间
 
-- **Phase 1**: 2-3 周
-- **Phase 2**: 3-4 周
-- **Phase 3**: 2-3 周
+- **Phase 1**: ✅ 2-3 周 (已完成)
+- **Phase 2**: ✅ 3-4 周 (已完成)
+- **Phase 3**: ✅ 2-3 周 (已完成)
 - **Phase 4**: 2-3 周
 - **Phase 5**: 2-3 周
 - **Phase 6**: 3-4 周
 
 **总计**: 约 14-20 周（3.5-5 个月）
+
+**当前进度**: Phase 1-3 已完成 (约 40%)
 
 ## 设计文档
 
