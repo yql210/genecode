@@ -4,19 +4,19 @@
 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
-![Phase](https://img.shields.io/badge/Phase-1%20MVP-yellow.svg)
-![Status](https://img.shields.io/badge/Status-95%25%20Complete-green.svg)
+![Phase](https://img.shields.io/badge/Phase-3%20ACP%20Complete-brightgreen.svg)
+![Status](https://img.shields.io/badge/Status-ACP%20Module%20Complete-brightgreen.svg)
 ![Tests](https://img.shields.io/badge/Tests-214%20Passing-brightgreen.svg)
 
 ## 简介
 
 GeneCode 是一个教培性质的企业级 AI 编程代理平台项目。它不仅是一个功能完整的 AI 编程助手，更是一个学习现代 Python 后端开发的教学资源。
 
-**当前状态：Phase 1 MVP 接近完成** - 核心功能已实现，CLI 客户端完整，可以正常与 Claude 对话并使用工具操作文件系统。
+**当前状态：Phase 3 ACP 协议已完成** - 核心功能完整，CLI 客户端功能齐全，ACP REST API 已实现，支持标准协议通信。
 
 ### 核心特性
 
-#### 已实现 (Phase 1) ✅
+#### 已实现 (Phase 1-3) ✅
 
 - **LLM 集成** - 支持 Anthropic Claude，流式响应
 - **多代理系统** - 5 种代理类型：build, plan, explore, debug, general
@@ -25,14 +25,18 @@ GeneCode 是一个教培性质的企业级 AI 编程代理平台项目。它不�
 - **会话管理** - 内存会话存储，支持多会话管理
 - **CLI 客户端** - 基于 Typer + Rich 的交互式命令行界面，符合教培标准
 - **配置管理** - 多源配置加载（全局/项目/环境变量）
+- **Web 服务器** - FastAPI + WebSocket 支持
+- **ACP 协议** - 标准 Agent Client Protocol 支持
+  - REST API 端点（初始化、会话管理、提示、工具）
+  - 会话状态管理
+  - 事件系统与 WebSocket 广播
+  - 工具格式适配
 
-#### 规划中 (Phase 2+) 🚧
+#### 规划中 (Phase 4+) 🚧
 
 - OpenAI/Google 等多 LLM 提供商支持
-- Web 服务器 + WebSocket 支持
 - LangGraph 工作流编排
 - 持久化存储
-- ACP 协议兼容
 - Bash 命令解析 (tree-sitter)
 - 插件系统
 
@@ -200,6 +204,18 @@ genecode/
               ┌─────────────────────────┐
               │  Tools (read/write/...  │
               └─────────────────────────┘
+
+ACP REST API 架构:
+┌──────────────┐     ┌─────────────────┐     ┌─────────────┐
+│ HTTP Client  │────▶│ ACP REST API    │────▶│ ACP Agent   │
+│ (REST/WS)    │     │ /acp/* endpoints│     │             │
+└──────────────┘     └─────────────────┘     └─────────────┘
+                              │
+                              ▼
+                       ┌─────────────────┐
+                       │ ACP Session Mgr │
+                       │ + Event System  │
+                       └─────────────────┘
 ```
 
 ## 代理类型
@@ -211,6 +227,42 @@ genecode/
 | `explore` | Explore 代理 | 只读 | 快速代码库探索、文件查找 |
 | `debug` | Debug 代理 | 询问 | 调试、错误定位、修复建议 |
 | `general` | General 代理 | 允许 | 多步骤任务执行 |
+
+## ACP 协议支持
+
+GeneCode 实现了 ACP (Agent Client Protocol)，提供标准化的 REST API 接口。
+
+### ACP REST API 端点
+
+| 端点 | 方法 | 描述 |
+|------|------|------|
+| `/acp/initialize` | POST | 初始化 ACP 连接 |
+| `/acp/sessions` | POST | 创建新会话 |
+| `/acp/sessions/{id}` | GET | 加载已有会话 |
+| `/acp/sessions/{id}/model` | PUT | 设置会话模型 |
+| `/acp/sessions/{id}/mode` | PUT | 设置会话模式 |
+| `/acp/sessions/{id}/prompt` | POST | 发送提示（支持流式） |
+| `/acp/sessions/{id}/cancel` | POST | 取消操作 |
+| `/acp/tools` | GET | 获取可用工具列表 |
+
+### ACP 模块架构
+
+```
+genecode/acp/
+├── types.py      # 请求/响应类型定义
+├── session.py    # ACP 会话管理（装饰器模式）
+├── agent.py      # ACP 代理接口
+├── events.py     # 事件映射与广播
+└── adapter.py    # 工具格式适配器
+```
+
+### 核心特性
+
+- **会话装饰模式** - 在现有会话基础上添加 ACP 属性
+- **事件系统** - 实时 WebSocket 广播
+- **流式响应** - 支持 Server-Sent Events
+- **工具适配** - 自动转换为 ACP 格式
+- **权限集成** - 映射到内部权限系统
 
 ## 教培性质代码
 
@@ -276,9 +328,9 @@ def run_command(
 
 | 阶段 | 状态 | 描述 |
 |------|------|------|
-| [Phase 1: MVP 核心](docs/plans/phase-01-mvp-core.md) | 🟢 95% | 基础功能，当前阶段 |
-| [Phase 2: 服务器与多代理](docs/plans/phase-02-server-multiagent.md) | ⚪ 规划 | Web 服务 |
-| [Phase 3: ACP 协议](docs/plans/phase-03-acp-protocol.md) | ⚪ 规划 | 标准协议兼容 |
+| [Phase 1: MVP 核心](docs/plans/phase-01-mvp-core.md) | ✅ 完成 | 基础功能 |
+| [Phase 2: 服务器与多代理](docs/plans/phase-02-server-multiagent.md) | ✅ 完成 | Web 服务 |
+| [Phase 3: ACP 协议](docs/plans/phase-03-acp-protocol.md) | ✅ 完成 | 标准协议兼容 |
 | [Phase 4: Bash 解析](docs/plans/phase-04-bash-parsing.md) | ⚪ 规划 | 命令智能解析 |
 | [Phase 5: 插件系统](docs/plans/phase-05-plugin-system.md) | ⚪ 规划 | 插件架构 |
 | [Phase 6: 高级功能](docs/plans/phase-06-advanced-features.md) | ⚪ 规划 | LSP/MCP 集成 |

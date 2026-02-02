@@ -60,6 +60,19 @@ genecode config -s
 | `genecode session -d <ID>` | Delete session | `genecode session -d abc-123` |
 | `genecode config -s` | Show configuration | `genecode config -s` |
 
+### ACP REST API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/acp/initialize` | POST | Initialize ACP connection |
+| `/acp/sessions` | POST | Create new session |
+| `/acp/sessions/{id}` | GET | Load existing session |
+| `/acp/sessions/{id}/model` | PUT | Set session model |
+| `/acp/sessions/{id}/mode` | PUT | Set session mode |
+| `/acp/sessions/{id}/prompt` | POST | Send prompt to agent |
+| `/acp/sessions/{id}/cancel` | POST | Cancel operation |
+| `/acp/tools` | GET | List available tools |
+
 ### Testing
 
 ```bash
@@ -107,10 +120,16 @@ genecode/
 │   ├── subagent/      # Subagent system for task delegation
 │   ├── todo/          # TODO management system
 │   └── graph/         # LangGraph workflows (placeholder for Phase 2)
+├── acp/               # ACP protocol support (Phase 3 - complete)
+│   ├── types.py       # ACP request/response types
+│   ├── session.py     # ACP session management
+│   ├── agent.py       # ACP agent interface
+│   ├── events.py      # Event mapping system
+│   └── adapter.py     # Tool adapter for ACP
 ├── session/           # Session management (in-memory)
 ├── permission/        # Permission engine (ALLOW/DENY/ASK actions)
 ├── storage/           # Storage layer (for Phase 2 persistence)
-├── server/            # Web server (FastAPI, WebSocket - Phase 2)
+├── server/            # Web server (FastAPI, WebSocket, ACP REST API)
 └── config/            # Configuration loading (global, project, env)
 
 client/
@@ -122,6 +141,13 @@ client/
 User CLI → Agent.run() → LLM Provider → Response Stream
                      ↓
               Tool Calls → Permission Check → Tool Execution → Results
+
+ACP REST API Flow:
+HTTP Client → /acp/* endpoints → ACPAgent → Internal Agent → LLM
+                                 ↓
+                          ACPSessionManager → Session + ACP State
+                                 ↓
+                          Event Publisher → WebSocket Broadcast
 ```
 
 ### CLI Client Architecture
@@ -350,9 +376,9 @@ permission:
 
 The project follows a 6-phase development plan (see `docs/plans/README.md`):
 
-1. **Phase 1**: MVP Core (current) - Basic agent + tools + permissions + CLI
-2. **Phase 2**: Server + Multi-Agent - Web service + specialized agents
-3. **Phase 3**: ACP Protocol - Standard protocol compatibility
+1. **Phase 1**: MVP Core (complete) - Basic agent + tools + permissions + CLI
+2. **Phase 2**: Server + Multi-Agent (complete) - Web service + specialized agents
+3. **Phase 3**: ACP Protocol (complete) - Standard protocol compatibility
 4. **Phase 4**: Bash Parsing - Command parsing with tree-sitter
 5. **Phase 5**: Plugin System - Extensible plugin architecture
 6. **Phase 6**: Advanced Features - LSP/MCP integration
@@ -362,11 +388,12 @@ The project follows a 6-phase development plan (see `docs/plans/README.md`):
 - **Language**: Python 3.11+
 - **AI Framework**: LangChain + LangGraph
 - **LLM Providers**: Anthropic (primary), OpenAI (planned)
-- **Web**: FastAPI + Uvicorn (Phase 2)
+- **Web**: FastAPI + Uvicorn + WebSocket
 - **CLI**: Typer + Rich
 - **Data Validation**: Pydantic v2
 - **Testing**: pytest + pytest-asyncio (214 tests)
 - **Code Quality**: black (100 char line length), ruff, mypy
+- **Protocol**: ACP (Agent Client Protocol) REST API
 
 ## Key Design Patterns
 
@@ -389,3 +416,110 @@ The project follows a 6-phase development plan (see `docs/plans/README.md`):
 | Purpose | Production | Educational |
 
 See `docs/plans/OPENCODE_REFERENCE.md` for detailed design comparisons.
+
+## ACP Protocol Module (Phase 3)
+
+GeneCode implements the ACP (Agent Client Protocol) for standardized client-server communication.
+
+### ACP Architecture
+
+```
+genecode/acp/
+├── __init__.py      # Module exports and architecture diagram
+├── types.py         # Request/response types (Pydantic models)
+├── session.py       # ACP session management with decorator pattern
+├── agent.py         # ACP agent interface
+├── events.py        # Event mapping to WebSocket broadcasts
+└── adapter.py       # Tool format adapter
+
+genecode/server/routes/
+└── acp.py           # REST API endpoints
+```
+
+### Key Components
+
+1. **ACPSession** - Decorator pattern wrapper adding ACP-specific properties:
+   - `mcp_servers`: MCP server configurations
+   - `model`: Model configuration
+   - `mode_id`: Agent mode selection
+
+2. **ACPSessionManager** - Manages ACP session lifecycle:
+   - Create/load sessions with ACP state
+   - Set model and mode dynamically
+   - Convert to ACP protocol format
+
+3. **ACPAgent** - Protocol interface:
+   - `initialize()`: Connection handshake
+   - `new_session()`: Create session with ACP properties
+   - `load_session()`: Load existing session
+   - `prompt()`: Send message with streaming response
+   - `set_session_model()`: Change model configuration
+   - `set_session_mode()`: Switch agent mode
+   - `cancel()`: Cancel ongoing operations
+
+4. **Event System** - Real-time event broadcasting:
+   - Maps internal events to ACP event types
+   - WebSocket manager for client notifications
+   - Support for permission requests, tool calls, results
+
+5. **Tool Adapter** - Format conversion:
+   - Converts internal tools to ACP format
+   - Generates JSON Schema for tool inputs
+   - Maps tools to ACP tool kinds (execute/fetch/edit/search/read)
+
+### ACP Event Types
+
+**Client Requests:**
+- `initialize`, `new_session`, `load_session`, `prompt`
+- `set_model`, `set_mode`, `cancel`
+
+**Server Responses:**
+- `initialized`, `session.created`, `session.loaded`
+- `message.delta`, `message.done`, `error`
+
+**Server Push Events:**
+- `permission.asked`, `tool.call`, `tool.result`
+
+### Design Patterns Used
+
+- **Adapter Pattern**: Internal models → ACP protocol format
+- **Decorator Pattern**: ACPSession wraps Session with ACP properties
+- **Singleton Pattern**: Global ACP agent and session manager
+- **Factory Pattern**: Agent and session creation
+- **Strategy Pattern**: Different request handling strategies
+- **Facade Pattern**: Unified ACP interface
+
+### Usage Example
+
+```python
+from genecode.acp import get_acp_agent, ACPSessionManager
+
+# Initialize ACP agent
+agent = get_acp_agent()
+
+# Create session
+response = await agent.new_session(NewSessionRequest(
+    cwd="/workspace",
+    mcp_servers=[],
+    model=ModelConfig(provider="anthropic", model="claude-sonnet-4")
+))
+
+# Send prompt
+stream_response = await agent.prompt(PromptRequest(
+    session_id=response.session_id,
+    content="Help me write a function"
+))
+
+# Stream response
+async for chunk in stream_response.content:
+    print(chunk, end="")
+```
+
+### Testing
+
+ACP module includes comprehensive tests:
+- `tests/unit/test_acp_types.py` - Type validation
+- `tests/unit/test_acp_session.py` - Session management
+- `tests/unit/test_acp_agent.py` - Agent interface
+- `tests/unit/test_acp_events.py` - Event mapping
+- `tests/unit/test_acp_adapter.py` - Tool adaptation
