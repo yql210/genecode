@@ -599,3 +599,134 @@ Parser module includes 23 comprehensive tests:
   - BashCommandParser tests (6 tests)
   - AccessPatternExtractor tests (9 tests)
   - Integration tests (2 tests)
+
+## Plugin System (Phase 5)
+
+GeneCode implements an extensible plugin system that allows adding custom tools and hooks.
+
+### Plugin Architecture
+
+```
+genecode/plugin/
+├── __init__.py      # Module exports and architecture diagram
+├── base.py          # Plugin base class (template method pattern)
+├── context.py       # Plugin context definition
+├── hooks.py         # Plugin hooks interface (observer pattern)
+├── tool.py          # Tool base class and @tool decorator
+└── manager.py       # Plugin manager (singleton pattern)
+
+examples/plugins/
+├── hello_plugin.py  # Hello World example
+└── git_plugin.py    # Git helper example
+
+tests/plugin/
+├── test_base.py     # Plugin base tests
+├── test_hooks.py    # Hooks system tests
+├── test_tool.py     # Tool system tests
+└── test_manager.py  # Plugin manager tests
+```
+
+### Key Components
+
+1. **Plugin Base Class** (`base.py`):
+   - Abstract base class defining plugin lifecycle
+   - `on_load(context)`: Called when plugin is loaded
+   - `on_unload()`: Called when plugin is unloaded
+   - `register_tools()`: Returns dict of tools provided by plugin
+   - `register_hooks()`: Returns hooks handler or None
+
+2. **Plugin Context** (`context.py`):
+   - `PluginContext`: TypedDict with client, project, directory, worktree, server_url
+   - `ProjectInfo`: Project name, path, description
+   - `GeneCodeClient`: SDK client placeholder
+
+3. **Hooks Interface** (`hooks.py`):
+   - Lifecycle hooks: `on_load`, `on_unload`
+   - Event hooks: `on_event`
+   - Tool hooks: `on_tool_execute_before`, `on_tool_execute_after`
+   - Message hooks: `on_message`
+   - Permission hooks: `on_permission_ask`
+
+4. **Tool System** (`tool.py`):
+   - `Tool[T]`: Generic tool base class
+   - `ToolInput`: Tool input base class (Pydantic model)
+   - `ToolOutput`: Tool output with success, data, error fields
+   - `@tool`: Decorator for simplified tool creation
+
+5. **Plugin Manager** (`manager.py`):
+   - `load_plugins(config)`: Load plugins from configuration
+   - `trigger_hook(name, *args, **kwargs)`: Trigger plugin hooks
+   - `get_tools()`: Get all registered tools
+   - `unload_all()`: Unload all plugins
+
+### Creating a Plugin
+
+```python
+from genecode.plugin import Plugin, PluginContext, PluginHooks, tool
+
+class MyPlugin(Plugin):
+    """My plugin description"""
+
+    name = "my-plugin"
+    version = "1.0.0"
+    description = "My awesome plugin"
+
+    async def on_load(self, context: PluginContext):
+        # Initialize plugin resources
+        print(f"Loaded in {context['directory']}")
+
+    async def on_unload(self):
+        # Cleanup resources
+        print("Unloaded")
+
+    def register_tools(self):
+        # Return tools provided by this plugin
+        @tool({
+            "name": "my_tool",
+            "description": "My tool description",
+            "parameters": {"arg1": str},
+            "execute": lambda args, ctx: f"Result: {args['arg1']}"
+        })
+        class MyToolClass:
+            pass
+
+        return {"my_tool": MyToolClass()}
+
+    def register_hooks(self):
+        # Return hooks handler (optional)
+        return MyHooks()
+```
+
+### Plugin Configuration
+
+Configure plugins in `~/.config/genecode/plugins.yaml`:
+
+```yaml
+plugins:
+  - name: "hello"
+    path: "~/.genecode/plugins/hello_plugin.py"
+    enabled: true
+
+  - name: "git-helper"
+    path: "~/.genecode/plugins/git_plugin.py"
+    enabled: true
+```
+
+### Design Patterns Used
+
+- **Template Method Pattern**: Plugin defines lifecycle skeleton
+- **Observer Pattern**: Hooks observe system events
+- **Factory Pattern**: Plugin creates tool instances
+- **Decorator Pattern**: @tool simplifies tool creation
+- **Singleton Pattern**: Global plugin manager instance
+- **Facade Pattern**: Unified plugin management interface
+
+### Testing
+
+Plugin module includes 39 comprehensive tests:
+- `tests/plugin/test_base.py` - Plugin base class (6 tests)
+- `tests/plugin/test_hooks.py` - Hooks system (9 tests)
+- `tests/plugin/test_tool.py` - Tool system (11 tests)
+- `tests/plugin/test_manager.py` - Plugin manager (13 tests)
+
+Coverage: plugin modules 85-95%

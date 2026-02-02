@@ -4,19 +4,19 @@
 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
-![Phase](https://img.shields.io/badge/Phase-4%20Bash%20Parsing-brightgreen.svg)
-![Status](https://img.shields.io/badge/Status-Bash%20Parser%20Complete-brightgreen.svg)
-![Tests](https://img.shields.io/badge/Tests-237%20Passing-brightgreen.svg)
+![Phase](https://img.shields.io/badge/Phase-5%20Plugin%20System-brightgreen.svg)
+![Status](https://img.shields.io/badge/Status-Plugin%20System%20Complete-brightgreen.svg)
+![Tests](https://img.shields.io/badge/Tests-276%20Passing-brightgreen.svg)
 
 ## 简介
 
 GeneCode 是一个教培性质的企业级 AI 编程代理平台项目。它不仅是一个功能完整的 AI 编程助手，更是一个学习现代 Python 后端开发的教学资源。
 
-**当前状态：Phase 4 Bash 命令解析已完成** - 核心功能完整，CLI 客户端功能齐全，ACP REST API 已实现，支持标准协议通信，Bash 命令智能解析已完成。
+**当前状态：Phase 5 插件系统已完成** - 核心功能完整，CLI 客户端功能齐全，ACP REST API 已实现，支持标准协议通信，Bash 命令智能解析已完成，可扩展插件系统已实现。
 
 ### 核心特性
 
-#### 已实现 (Phase 1-4) ✅
+#### 已实现 (Phase 1-5) ✅
 
 - **LLM 集成** - 支持 Anthropic Claude，流式响应
 - **多代理系统** - 5 种代理类型：build, plan, explore, debug, general
@@ -36,13 +36,18 @@ GeneCode 是一个教培性质的企业级 AI 编程代理平台项目。它不�
   - 会话状态管理
   - 事件系统与 WebSocket 广播
   - 工具格式适配
+- **插件系统** - 可扩展的插件架构
+  - 插件生命周期管理
+  - 钩子系统（生命周期/事件/工具/消息/权限）
+  - 工具注册和装饰器
+  - 插件管理器
+  - 示例插件（Hello World、Git 助手）
 
-#### 规划中 (Phase 5+) 🚧
+#### 规划中 (Phase 6+) 🚧
 
 - OpenAI/Google 等多 LLM 提供商支持
 - LangGraph 工作流编排
 - 持久化存储
-- 插件系统
 - LSP/MCP 集成
 
 ## 快速开始
@@ -178,6 +183,12 @@ genecode/
 │   │   ├── subagent/      # 子代理系统
 │   │   ├── todo/          # TODO 管理系统
 │   │   └── graph/         # LangGraph 工作流
+│   ├── plugin/            # 插件系统 (Phase 5 新增)
+│   │   ├── base.py        # 插件基类
+│   │   ├── manager.py     # 插件管理器
+│   │   ├── hooks.py       # 钩子接口
+│   │   ├── tool.py        # 工具基类和装饰器
+│   │   └── context.py     # 插件上下文
 │   ├── session/           # 会话管理 (内存存储)
 │   ├── permission/        # 权限系统 (ALLOW/DENY/ASK)
 │   ├── storage/           # 存储层 (Phase 2)
@@ -185,17 +196,22 @@ genecode/
 │   └── config/            # 配置管理
 ├── client/                # 客户端
 │   └── cli/               # CLI 客户端 (Typer + Rich)
+├── examples/              # 示例代码
+│   └── plugins/           # 示例插件 (Phase 5 新增)
 ├── tests/                 # 测试套件
 │   ├── unit/              # 单元测试 (200+)
 │   ├── core/              # 核心模块测试 (Phase 4 新增)
 │   │   └── tool/          # 工具系统测试
 │   │       └── parser/    # 解析器测试 (23 个测试)
-│   └── integration/       # 集成测试
+│   └── plugin/            # 插件系统测试 (Phase 5 新增, 39 个测试)
 └── docs/                  # 文档
     ├── plans/             # 开发计划
-    │   ├── phase-01-mvp-core.md         # 当前阶段
-    │   ├── phase-02-server-multiagent.md # 下一阶段
-    │   └── ...
+    │   ├── phase-01-mvp-core.md         # MVP 核心
+    │   ├── phase-02-server-multiagent.md # 服务器与多代理
+    │   ├── phase-03-acp-protocol.md       # ACP 协议
+    │   ├── phase-04-bash-parsing.md       # Bash 解析
+    │   ├── phase-05-plugin-system.md      # 插件系统
+    │   └── phase-06-advanced-features.md  # 高级功能
     └── langchain-langgraph-guide/       # LangChain/LangGraph 教程
 ```
 
@@ -345,7 +361,7 @@ def run_command(
 | [Phase 2: 服务器与多代理](docs/plans/phase-02-server-multiagent.md) | ✅ 完成 | Web 服务 |
 | [Phase 3: ACP 协议](docs/plans/phase-03-acp-protocol.md) | ✅ 完成 | 标准协议兼容 |
 | [Phase 4: Bash 解析](docs/plans/phase-04-bash-parsing.md) | ✅ 完成 | 命令智能解析 |
-| [Phase 5: 插件系统](docs/plans/phase-05-plugin-system.md) | ⚪ 规划 | 插件架构 |
+| [Phase 5: 插件系统](docs/plans/phase-05-plugin-system.md) | ✅ 完成 | 可扩展插件架构 |
 | [Phase 6: 高级功能](docs/plans/phase-06-advanced-features.md) | ⚪ 规划 | LSP/MCP 集成 |
 
 详细设计文档：[2025-01-31-genecode-design.md](docs/plans/2025-01-31-genecode-design.md)
@@ -358,8 +374,58 @@ def run_command(
 - **CLI**: Typer + Rich
 - **数据验证**: Pydantic v2
 - **命令解析**: tree-sitter + tree-sitter-bash
-- **测试**: pytest + pytest-asyncio (237 tests)
+- **插件系统**: 动态模块加载，钩子系统
+- **测试**: pytest + pytest-asyncio (276 tests)
 - **代码质量**: black, ruff, mypy
+
+## 插件系统
+
+GeneCode 提供可扩展的插件系统，允许开发者添加自定义工具和钩子。
+
+### 创建插件
+
+```python
+from genecode.plugin import Plugin, PluginContext, tool
+
+class MyPlugin(Plugin):
+    name = "my-plugin"
+    version = "1.0.0"
+    description = "My plugin"
+
+    async def on_load(self, context: PluginContext):
+        print(f"Loaded in {context['directory']}")
+
+    def register_tools(self):
+        @tool({
+            "name": "my_tool",
+            "description": "My tool",
+            "parameters": {"arg": str},
+            "execute": lambda args, ctx: f"Result: {args['arg']}"
+        })
+        class MyToolClass:
+            pass
+
+        return {"my_tool": MyToolClass()}
+```
+
+### 插件配置
+
+在 `~/.config/genecode/plugins.yaml` 中配置：
+
+```yaml
+plugins:
+  - name: "my-plugin"
+    path: "/path/to/my_plugin.py"
+    enabled: true
+```
+
+### 可用钩子
+
+- `on_load` / `on_unload` - 生命周期钩子
+- `on_event` - 事件监听
+- `on_tool_execute_before` / `on_tool_execute_after` - 工具拦截
+- `on_message` - 消息处理
+- `on_permission_ask` - 权限干预
 
 ## 参考与致谢
 
