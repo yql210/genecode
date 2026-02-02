@@ -6,9 +6,76 @@ ACP 协议 REST API 路由
 【模块说明】
     实现 ACP 协议的 REST API 端点
 
+【REST API 架构】
+    ╔══════════════════════════════════════════════════════════════════════╗
+    ║                    ACP REST API 架构                                  ║
+    ╠══════════════════════════════════════════════════════════════════════╣
+    ║                                                                     ║
+    ║   ┌─────────────────────────────────────────────────────────────┐  ║
+    ║   │                    HTTP Client                              │  ║
+    ║   │   REST Client | WebSocket Client                          │  ║
+    ║   └────────────────────┬────────────────────────────────────────┘  ║
+    ║                        │                                           ║
+    ║                        │ HTTP Requests                             ║
+    ║                        │                                           ║
+    ║   ┌────────────────────▼────────────────────────────────────────┐  ║
+    ║   │              FastAPI Router (router)                       │  ║
+    ║   │         (genecode/server/routes/acp.py)                     │  ║
+    ║   └────────────────────┬────────────────────────────────────────┘  ║
+    ║                        │                                           ║
+    ║         ┌──────────────┼──────────────┐                           ║
+    ║         │              │              │                           ║
+    ║   ┌─────▼─────┐  ┌─────▼─────┐  ┌─────▼─────┐                     ║
+    ║   │Initialize │  │ Session   │  │  Prompt   │                     ║
+    ║   │ Endpoint  │  │ Endpoints │  │ Endpoint  │                     ║
+    ║   │           │  │           │  │           │                     ║
+    ║   │POST       │  │POST       │  │POST       │                     ║
+    ║   │/acp/      │  │/acp/      │  │/acp/      │                     ║
+    ║   │initialize  │  │sessions   │  │sessions/  │                     ║
+    ║   │           │  │GET        │  │{id}/      │                     ║
+    ║   │           │  │/acp/      │  │prompt     │                     ║
+    ║   │           │  │sessions/  │  │           │                     ║
+    ║   │           │  │{id}       │  │           │                     ║
+    ║   │           │  │PUT        │  │           │                     ║
+    ║   │           │  │/acp/      │  │           │                     ║
+    ║   │           │  │sessions/  │  │           │                     ║
+    ║   │           │  │{id}/model │  │           │                     ║
+    ║   │           │  │/mode      │  │           │                     ║
+    ║   └─────┬─────┘  └─────┬─────┘  └─────┬─────┘                     ║
+    ║         │              │              │                           ║
+    ║         └──────────────┼──────────────┘                           ║
+    ║                        │                                           ║
+    ║   ┌────────────────────▼────────────────────────────────────────┐  ║
+    ║   │              ACP Agent (Dependency Injection)               │  ║
+    ║   │              (genecode/acp/agent.py)                        │  ║
+    ║   └─────────────────────────────────────────────────────────────┘  ║
+    ║                                                                     ║
+    ║   【端点列表】                                                       ║
+    ║   - POST   /acp/initialize          - 初始化 ACP 连接               ║
+    ║   - POST   /acp/sessions            - 创建新会话                   ║
+    ║   - GET    /acp/sessions/{id}       - 加载已有会话                 ║
+    ║   - PUT    /acp/sessions/{id}/model - 设置会话模型                 ║
+    ║   - PUT    /acp/sessions/{id}/mode  - 设置会话模式                 ║
+    ║   - POST   /acp/sessions/{id}/prompt - 发送提示                    ║
+    ║   - POST   /acp/sessions/{id}/cancel - 取消操作                    ║
+    ║   - GET    /acp/tools                - 获取工具列表                 ║
+    ║                                                                     ║
+    ╚══════════════════════════════════════════════════════════════════════╝
+
 【设计模式】
     - 路由分组: 按功能组织端点
     - 依赖注入: FastAPI Depends
+    - 异常处理: HTTPException 统一错误处理
+
+【技术点】
+    - RESTful 设计: 资源导向的 URL 设计
+    - 流式响应: StreamingResponse 支持实时输出
+    - 依赖注入: 使用 FastAPI Depends 获取 Agent 实例
+    - 异常处理: HTTPException 统一错误响应格式
+    - 类型验证: Pydantic 模型自动验证请求参数
+    - 路径参数: session_id 等 RESTful 路径参数
+    - 查询参数: stream 等可选参数处理
+    - 异步处理: async/await 非阻塞 I/O
 
 【相关文件】
     - ACP Agent: genecode/acp/agent.py

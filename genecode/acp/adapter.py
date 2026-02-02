@@ -66,17 +66,32 @@ class ACPToolAdapter:
         ║   → kind = to_tool_kind(tool.name)                       ║
         ╠════════════════════════════════════════════════════════════╣
         ║ Step 3: 生成输入模式                                      ║
-        ║   → input_schema = tool.input_schema.schema()             ║
+        ║   → input_schema = tool.input_schema.model_json_schema()  ║
         ╠════════════════════════════════════════════════════════════╣
         ║ Step 4: 构建 ACP 工具对象                                ║
         ║   → return {name, description, kind, input_schema}       ║
         ╚════════════════════════════════════════════════════════════╝
 
+        【技术点】JSON Schema 生成
+            Pydantic 的 model_json_schema() 方法自动生成符合 JSON Schema 标准的输入模式
+            客户端可以使用此模式进行参数验证和 UI 生成
+
         Args:
             tool: GeneCode 工具对象
 
         Returns:
-            ACP 工具格式字典
+            ACP 工具格式字典，包含 name, description, kind, input_schema, permission_required
+
+        Examples:
+            >>> from genecode.core.tool import get_tool_registry
+            >>> tool = get_tool_registry().get_tool("read")
+            >>> acp_tool = ACPToolAdapter.to_acp_tool(tool)
+            >>> print(acp_tool["kind"])  # "read"
+            >>> print(acp_tool["input_schema"]["type"])  # "object"
+
+        See Also:
+            - to_tool_kind: 工具类型映射函数
+            - Tool: GeneCode 工具基类
         """
         return {
             "name": tool.name,
@@ -93,12 +108,23 @@ class ACPToolAdapter:
     ) -> Dict[str, Any]:
         """转换为 ACP 工具调用格式
 
+        【技术点】工具调用封装
+            将工具名称和参数封装为 ACP 标准格式，用于事件通知
+
         Args:
             tool_name: 工具名称
             arguments: 工具参数
 
         Returns:
-            ACP 工具调用格式字典
+            ACP 工具调用格式字典，包含 tool, kind, arguments
+
+        Examples:
+            >>> call = ACPToolAdapter.to_acp_tool_call(
+            ...     "read",
+            ...     {"file_path": "/path/to/file.txt"}
+            ... )
+            >>> print(call["tool"])  # "read"
+            >>> print(call["kind"])  # "read"
         """
         return {
             "tool": tool_name,
@@ -115,6 +141,9 @@ class ACPToolAdapter:
     ) -> Dict[str, Any]:
         """转换为 ACP 工具结果格式
 
+        【技术点】结果状态标记
+            使用 success 标志指示工具执行是否成功，失败时包含错误信息
+
         Args:
             tool_name: 工具名称
             result: 执行结果
@@ -122,7 +151,16 @@ class ACPToolAdapter:
             error: 错误信息
 
         Returns:
-            ACP 工具结果格式字典
+            ACP 工具结果格式字典，包含 tool, kind, result, success, error
+
+        Examples:
+            >>> result = ACPToolAdapter.to_acp_tool_result(
+            ...     "read",
+            ...     "File content here",
+            ...     success=True
+            ... )
+            >>> print(result["success"])  # True
+            >>> print(result["result"])  # "File content here"
         """
         return {
             "tool": tool_name,
@@ -140,10 +178,40 @@ class ACPToolAdapter:
 def get_acp_tools() -> List[Dict[str, Any]]:
     """获取所有工具的 ACP 格式列表
 
+    【执行流程】
+    ╔════════════════════════════════════════════════════════════╗
+    ║ Step 1: 获取工具注册表 (单例)                            ║
+    ║   → registry = get_tool_registry()                        ║
+    ╠════════════════════════════════════════════════════════════╣
+    ║ Step 2: 遍历所有已注册工具                               ║
+    ║   → for tool_name in registry.list_tools()                ║
+    ╠════════════════════════════════════════════════════════════╣
+    ║ Step 3: 转换为 ACP 格式                                   ║
+    ║   → tools.append(ACPToolAdapter.to_acp_tool(tool))        ║
+    ╠════════════════════════════════════════════════════════════╣
+    ║ Step 4: 返回 ACP 工具列表                                 ║
+    ║   → return tools                                          ║
+    ╚════════════════════════════════════════════════════════════╝
+
     【用途】为 ACP 协议提供可用工具列表
 
+    【技术点】延迟导入
+        在函数内部导入 get_tool_registry，避免循环导入
+
     Returns:
-        ACP 工具格式列表
+        ACP 工具格式列表，每个工具包含 name, description, kind, input_schema, permission_required
+
+    Examples:
+        >>> tools = get_acp_tools()
+        >>> for tool in tools:
+        ...     print(f"{tool['name']}: {tool['kind']}")
+        read: read
+        write: write
+        bash: execute
+
+    See Also:
+        - ACPToolAdapter: 工具适配器类
+        - get_tool_registry: 工具注册表获取函数
     """
     from genecode.core.tool import get_tool_registry
 
@@ -151,7 +219,8 @@ def get_acp_tools() -> List[Dict[str, Any]]:
     tools = []
 
     for tool_name in registry.list_tools():
-        tool = registry.get_tool(tool_name)
-        tools.append(ACPToolAdapter.to_acp_tool(tool))
+        tool = registry.get(tool_name)
+        if tool is not None:
+            tools.append(ACPToolAdapter.to_acp_tool(tool))
 
     return tools
