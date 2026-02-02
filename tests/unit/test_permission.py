@@ -394,6 +394,199 @@ class TestPermissionEngine:
         action = engine.check("bash", "any")
         assert action == PermissionAction.ALLOW
 
+    def test_wildcard_star_matches_anything(self):
+        """测试 * 通配符匹配任何内容"""
+        rule = PermissionRule(
+            permission="bash",
+            pattern="*",
+            action=PermissionAction.ALLOW
+        )
+
+        assert rule.matches("bash", "any command")
+        assert rule.matches("bash", "")
+        assert rule.matches("bash", "complex command with spaces")
+
+    def test_wildcard_suffix_matches_extension(self):
+        """测试后缀通配符匹配"""
+        rule = PermissionRule(
+            permission="write",
+            pattern="*.env",
+            action=PermissionAction.ASK
+        )
+
+        assert rule.matches("write", ".env") is True
+        assert rule.matches("write", "config.env") is True
+        assert rule.matches("write", "production.env") is True
+        assert rule.matches("write", "env.py") is False
+
+    def test_wildcard_prefix_matches_subdirs(self):
+        """测试前缀通配符匹配子目录"""
+        rule = PermissionRule(
+            permission="read",
+            pattern="/tmp/*",
+            action=PermissionAction.ALLOW
+        )
+
+        assert rule.matches("read", "/tmp/file.txt") is True
+        assert rule.matches("read", "/tmp/subdir/file") is True
+        assert rule.matches("read", "/etc/file") is False
+
+    def test_approve_pattern_persists(self):
+        """测试批准的模式持久化"""
+        engine = PermissionEngine()
+
+        # 批准模式
+        engine.approve_pattern("bash", "git status")
+
+        # 检查已批准列表（使用正确的键格式）
+        assert "bash:git status" in engine._approved_patterns
+        assert engine._approved_patterns["bash:git status"].action == PermissionAction.ALLOW
+
+    def test_multiple_approve_patterns(self):
+        """测试批准多个模式"""
+        engine = PermissionEngine()
+
+        # 批准多个模式
+        engine.approve_pattern("bash", "git status")
+        engine.approve_pattern("bash", "git diff")
+        engine.approve_pattern("read", "*.py")
+
+        # 验证都被记录
+        assert len(engine._approved_patterns) == 3
+
+    def test_check_uses_approved_patterns_first(self):
+        """测试检查时优先使用已批准模式"""
+        engine = PermissionEngine()
+
+        # 批准模式
+        engine.approve_pattern("bash", "git status")
+
+        # 即使有 DENY 规则，已批准的模式也应该返回 ALLOW
+        engine.add_rule(PermissionRule(
+            permission="bash",
+            pattern="git status",
+            action=PermissionAction.DENY
+        ))
+
+        action = engine.check("bash", "git status")
+        assert action == PermissionAction.ALLOW
+
+    def test_config_with_nested_patterns(self):
+        """测试嵌套配置解析"""
+        engine = PermissionEngine()
+        config = {
+            "write": {
+                "action": "allow",
+                "patterns": {
+                    "*.env": "ask",
+                    "*.key": "deny"
+                }
+            }
+        }
+
+        engine.add_rules_from_config(config)
+
+        # 验证规则被正确添加
+        assert len(engine.rules) >= 2
+
+    def test_config_with_action_only(self):
+        """测试只有 action 的配置"""
+        engine = PermissionEngine()
+        config = {
+            "bash": "deny"
+        }
+
+        engine.add_rules_from_config(config)
+
+        action = engine.check("bash", "any")
+        assert action == PermissionAction.DENY
+
+    def test_deny_action_prevents_approval(self):
+        """测试 DENY 操作阻止批准"""
+        engine = PermissionEngine()
+
+        # 添加 DENY 规则
+        engine.add_rule(PermissionRule(
+            permission="bash",
+            pattern="rm -rf",
+            action=PermissionAction.DENY
+        ))
+
+        # DENY 规则应该阻止
+        action = engine.check("bash", "rm -rf")
+        assert action == PermissionAction.DENY
+
+    def test_rule_to_dict_conversion(self):
+        """测试规则转换为字典"""
+        rule = PermissionRule(
+            permission="bash",
+            pattern="git *",
+            action=PermissionAction.ALLOW
+        )
+
+        rule_dict = rule.model_dump()
+
+        assert rule_dict["permission"] == "bash"
+        assert rule_dict["pattern"] == "git *"
+        # action 是枚举对象，需要比较值
+        assert rule_dict["action"] == PermissionAction.ALLOW
+        assert rule_dict["action"].value == "allow"
+
+    def test_create_rule_from_dict(self):
+        """测试从字典创建规则"""
+        rule_data = {
+            "permission": "bash",
+            "pattern": "npm *",
+            "action": "ask"
+        }
+
+        rule = PermissionRule(**rule_data)
+
+        assert rule.permission == "bash"
+        assert rule.pattern == "npm *"
+        assert rule.action == PermissionAction.ASK
+
+    def test_check_empty_pattern_list(self):
+        """测试空规则列表时的检查"""
+        engine = PermissionEngine()
+
+        # 没有规则，应该返回默认 ASK
+        action = engine.check("bash", "anything")
+        assert action == PermissionAction.ASK
+
+    def test_add_multiple_rules_same_permission_different_patterns(self):
+        """测试相同权限不同模式的多个规则"""
+        engine = PermissionEngine()
+
+        engine.add_rule(PermissionRule(
+            permission="bash",
+            pattern="git status",
+            action=PermissionAction.ALLOW
+        ))
+        engine.add_rule(PermissionRule(
+            permission="bash",
+            pattern="git diff",
+            action=PermissionAction.ASK
+        ))
+
+        # 精确匹配应该工作
+        assert engine.check("bash", "git status") == PermissionAction.ALLOW
+        assert engine.check("bash", "git diff") == PermissionAction.ASK
+
+    def test_permission_action_values(self):
+        """测试权限操作的枚举值"""
+        assert PermissionAction.ALLOW.value == "allow"
+        assert PermissionAction.ASK.value == "ask"
+        assert PermissionAction.DENY.value == "deny"
+
+    def test_permission_action_from_string(self):
+        """测试从字符串创建权限操作"""
+        action = PermissionAction("allow")
+        assert action == PermissionAction.ALLOW
+
+        action = PermissionAction("ask")
+        assert action == PermissionAction.ASK
+
 
 # ============================================================
 # 运行测试 (Run Tests)

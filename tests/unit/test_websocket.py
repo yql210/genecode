@@ -8,7 +8,7 @@ GeneCode - WebSocket 模块单元测试
 
 import pytest
 import asyncio
-from unittest.mock import Mock, AsyncMock, patch
+from unittest.mock import Mock, AsyncMock, patch, MagicMock
 from datetime import datetime
 
 from genecode.server.websocket import (
@@ -17,7 +17,14 @@ from genecode.server.websocket import (
     SessionCancelData,
     PermissionReplyData,
     ConnectionManager,
-    get_connection_manager
+    get_connection_manager,
+    _handle_message,
+    _handle_session_cancel,
+    _handle_permission_reply,
+    MessageDeltaData,
+    ToolCallData,
+    PermissionAskedData,
+    ErrorData,
 )
 from genecode.session import get_session_manager, Message
 
@@ -39,6 +46,17 @@ def clean_session_manager():
     manager._sessions.clear()
     yield manager
     manager._sessions.clear()
+
+
+@pytest.fixture
+def mock_websocket():
+    """创建模拟 WebSocket"""
+    ws = Mock()
+    ws.accept = AsyncMock()
+    ws.send_json = AsyncMock()
+    ws.send_text = AsyncMock()
+    ws.close = AsyncMock()
+    return ws
 
 
 # ============================================================
@@ -92,6 +110,77 @@ class TestConnectionManager:
         """测试列出连接"""
         assert manager.is_connected("test-1") is False
 
+    @pytest.mark.asyncio
+    async def test_connect_websocket(self, manager, mock_websocket):
+        """测试 WebSocket 连接"""
+        await manager.connect(mock_websocket, "test-session")
+
+        assert manager.is_connected("test-session")
+        mock_websocket.accept.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_disconnect_websocket(self, manager, mock_websocket):
+        """测试 WebSocket 断开"""
+        await manager.connect(mock_websocket, "test-session")
+        assert manager.is_connected("test-session")
+
+        manager.disconnect("test-session")
+        assert not manager.is_connected("test-session")
+
+    @pytest.mark.asyncio
+    async def test_disconnect_nonexistent_session(self, manager):
+        """测试断开不存在的会话"""
+        # 不应该抛出异常
+        manager.disconnect("nonexistent")
+
+    @pytest.mark.asyncio
+    async def test_send_json_success(self, manager, mock_websocket):
+        """测试发送 JSON 成功"""
+        await manager.connect(mock_websocket, "test-session")
+
+        result = await manager.send_json("test-session", {"type": "test", "data": "value"})
+
+        assert result is True
+        mock_websocket.send_json.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_send_json_exception_handling(self, manager, mock_websocket):
+        """测试发送 JSON 异常处理"""
+        await manager.connect(mock_websocket, "test-session")
+        mock_websocket.send_json.side_effect = Exception("Send failed")
+
+        result = await manager.send_json("test-session", {"test": "data"})
+
+        assert result is False
+        assert not manager.is_connected("test-session")
+
+    @pytest.mark.asyncio
+    async def test_send_text_success(self, manager, mock_websocket):
+        """测试发送文本成功"""
+        await manager.connect(mock_websocket, "test-session")
+
+        result = await manager.send_text("test-session", "test message")
+
+        assert result is True
+        mock_websocket.send_text.assert_called_once_with("test message")
+
+    @pytest.mark.asyncio
+    async def test_send_text_exception_handling(self, manager, mock_websocket):
+        """测试发送文本异常处理"""
+        await manager.connect(mock_websocket, "test-session")
+        mock_websocket.send_text.side_effect = Exception("Send failed")
+
+        result = await manager.send_text("test-session", "test")
+
+        assert result is False
+        assert not manager.is_connected("test-session")
+
+    @pytest.mark.asyncio
+    async def test_send_text_to_nonexistent(self, manager):
+        """测试向不存在的连接发送文本"""
+        result = await manager.send_text("nonexistent", "test")
+        assert result is False
+
 
 # ============================================================
 # 消息处理测试
@@ -131,6 +220,59 @@ class TestMessageHandling:
         )
         assert msg.type == "permission.reply"
 
+    @pytest.mark.asyncio
+    async def test_handle_unknown_message_type(self, manager, mock_websocket):
+        """测试处理未知消息类型"""
+        await manager.connect(mock_websocket, "test-session")
+
+        msg = WSMessage(type="unknown.type", data={})
+        await _handle_message(manager, "test-session", msg)
+
+        # 应该发送错误消息
+        mock_websocket.send_json.assert_called()
+        call_args = mock_websocket.send_json.call_args
+        assert call_args[0][0]["type"] == "error"
+
+
+# ============================================================
+# 会话取消处理测试
+# ============================================================
+
+class TestSessionCancel:
+    """会话取消处理测试"""
+
+    @pytest.mark.asyncio
+    async def test_handle_session_cancel(self, manager, mock_websocket):
+        """测试处理会话取消"""
+        await manager.connect(mock_websocket, "test-session")
+
+        await _handle_session_cancel(manager, "test-session", {"session_id": "test-session"})
+
+        # 应该发送取消确认消息
+        mock_websocket.send_json.assert_called_once()
+        call_args = mock_websocket.send_json.call_args
+        assert call_args[0][0]["type"] == "session.cancelled"
+
+
+# ============================================================
+# 权限响应处理测试
+# ============================================================
+
+class TestPermissionReply:
+    """权限响应处理测试"""
+
+    @pytest.mark.asyncio
+    async def test_handle_permission_reply(self, manager, mock_websocket):
+        """测试处理权限响应"""
+        await manager.connect(mock_websocket, "test-session")
+
+        # 该函数目前是空实现（TODO），但不应该抛出异常
+        await _handle_permission_reply(
+            manager,
+            "test-session",
+            {"session_id": "test-session", "allowed": True}
+        )
+
 
 # ============================================================
 # 全局管理器测试
@@ -160,7 +302,6 @@ class TestDataModels:
 
     def test_message_delta_data_structure(self):
         """测试消息增量数据结构"""
-        from genecode.server.websocket import MessageDeltaData
         data = MessageDeltaData(
             session_id="test-id",
             chunk="文本块"
@@ -170,7 +311,6 @@ class TestDataModels:
 
     def test_tool_call_data_structure(self):
         """测试工具调用数据结构"""
-        from genecode.server.websocket import ToolCallData
         data = ToolCallData(
             session_id="test-id",
             tool="read",
@@ -181,7 +321,6 @@ class TestDataModels:
 
     def test_permission_asked_data_structure(self):
         """测试权限请求数据结构"""
-        from genecode.server.websocket import PermissionAskedData
         data = PermissionAskedData(
             session_id="test-id",
             permission="bash",
@@ -189,3 +328,27 @@ class TestDataModels:
         )
         assert data.permission == "bash"
         assert data.patterns == ["npm install *"]
+
+    def test_error_data_structure(self):
+        """测试错误数据结构"""
+        data = ErrorData(
+            session_id="test-id",
+            error="Something went wrong"
+        )
+        assert data.session_id == "test-id"
+        assert data.error == "Something went wrong"
+
+    def test_ws_message_with_data(self):
+        """测试带数据的 WS 消息"""
+        msg = WSMessage(
+            type="test.type",
+            data={"key": "value"}
+        )
+        assert msg.type == "test.type"
+        assert msg.data == {"key": "value"}
+
+    def test_ws_message_default_data(self):
+        """测试默认数据的 WS 消息"""
+        msg = WSMessage(type="test.type")
+        assert msg.type == "test.type"
+        assert msg.data == {}

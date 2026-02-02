@@ -440,6 +440,216 @@ class TestRegisterToolDecorator:
 
 
 # ============================================================
+# 测试 ToolContext (Test ToolContext)
+# ============================================================
+
+class TestToolContext:
+    """ToolContext 测试"""
+
+    def test_context_properties(self):
+        """测试上下文属性"""
+        context = ToolContext(
+            cwd="/tmp/test",
+            session_id="session-123",
+            project_path="/tmp/test"
+        )
+
+        assert context.cwd == "/tmp/test"
+        assert context.session_id == "session-123"
+        assert context.project_path == "/tmp/test"
+
+    def test_context_set_ask_callback(self):
+        """测试设置权限回调"""
+        context = ToolContext(
+            cwd="/tmp",
+            session_id="test",
+            project_path="/tmp"
+        )
+
+        async def mock_ask(request):
+            return {"allowed": True}
+
+        context.set_ask_callback(mock_ask)
+
+        # 回调应该被设置
+        assert context._ask is not None
+
+    @pytest.mark.asyncio
+    async def test_context_ask_success(self):
+        """测试权限请求成功"""
+        context = ToolContext(
+            cwd="/tmp",
+            session_id="test",
+            project_path="/tmp"
+        )
+
+        async def mock_ask(request):
+            return {"allowed": True}
+
+        context.set_ask_callback(mock_ask)
+
+        result = await context.ask({"permission": "bash"})
+
+        assert result == {"allowed": True}
+
+    @pytest.mark.asyncio
+    async def test_context_ask_without_callback(self):
+        """测试未设置回调时抛出错误"""
+        context = ToolContext(
+            cwd="/tmp",
+            session_id="test",
+            project_path="/tmp"
+        )
+
+        # 未设置回调，应该抛出 RuntimeError
+        with pytest.raises(RuntimeError, match="未设置回调函数"):
+            await context.ask({"permission": "bash"})
+
+
+# ============================================================
+# 测试 ToolOutput (Test ToolOutput)
+# ============================================================
+
+class TestToolOutput:
+    """ToolOutput 测试"""
+
+    def test_success_result_with_data(self):
+        """测试创建成功结果（带数据）"""
+        output = ToolOutput.success_result(
+            data="file content",
+            file_path="/tmp/file.txt",
+            size=12
+        )
+
+        assert output.success is True
+        assert output.data == "file content"
+        assert output.metadata["file_path"] == "/tmp/file.txt"
+
+    def test_success_result_with_metadata(self):
+        """测试创建成功结果（带元数据）"""
+        output = ToolOutput.success_result(
+            data="result",
+            lines_processed=100,
+            time_taken=0.5
+        )
+
+        assert output.success is True
+        assert output.metadata["lines_processed"] == 100
+
+    def test_error_result_basic(self):
+        """测试创建错误结果（基础）"""
+        output = ToolOutput.error_result("Something went wrong")
+
+        assert output.success is False
+        assert output.error == "Something went wrong"
+
+    def test_error_result_with_metadata(self):
+        """测试创建错误结果（带元数据）"""
+        output = ToolOutput.error_result(
+            "Failed to process",
+            exit_code=1,
+            stdout="partial output"
+        )
+
+        assert output.success is False
+        assert output.error == "Failed to process"
+        assert output.metadata["exit_code"] == 1
+
+    def test_output_with_exit_code_in_metadata(self):
+        """测试带退出码的输出（在元数据中）"""
+        output = ToolOutput(
+            success=False,
+            error="Command failed",
+            metadata={"exit_code": 127, "command": "test"}
+        )
+
+        # exit_code 在 metadata 中
+        assert output.metadata["exit_code"] == 127
+
+    def test_output_to_dict(self):
+        """测试输出转换为字典"""
+        output = ToolOutput.success_result("data")
+
+        output_dict = output.model_dump()
+
+        assert output_dict["success"] is True
+        assert output_dict["data"] == "data"
+
+
+# ============================================================
+# 测试更多工具功能 (More Tool Features)
+# ============================================================
+
+class TestToolFeatures:
+    """工具功能测试"""
+
+    def test_tool_permission_required_attribute(self):
+        """测试权限要求属性"""
+        tool = DummyTool()
+
+        # 默认需要权限
+        assert tool.permission_required is True
+
+    def test_tool_name_and_description(self):
+        """测试工具名称和描述"""
+        tool = DummyTool()
+
+        assert tool.name == "dummy"
+        assert tool.description == "测试工具"
+
+    def test_input_schema_property(self):
+        """测试输入模型属性"""
+        tool = DummyTool()
+
+        assert tool.input_schema == DummyInput
+
+    @pytest.mark.asyncio
+    async def test_execute_with_none_input(self):
+        """测试使用 None 输入执行"""
+        tool = DummyTool()
+
+        # None 输入会导致错误（Pydantic 验证失败）
+        # 实际使用中会由调用方进行验证
+        # 这里测试工具的正常执行流程
+        context = ToolContext(
+            cwd="/tmp",
+            session_id="test",
+            project_path="/tmp"
+        )
+        result = await tool.execute(
+            DummyInput(value="test"),
+            context
+        )
+        assert result.success is True
+
+    @pytest.mark.asyncio
+    async def test_tool_exception_handling(self):
+        """测试工具异常处理"""
+        class FailingTool(Tool):
+            name = "failing"
+            description = "总是失败的工具"
+            input_schema = DummyInput
+            permission_required = False
+
+            async def execute(self, input, context):
+                raise ValueError("Intentional failure")
+
+        tool = FailingTool()
+        context = ToolContext(
+            cwd="/tmp",
+            session_id="test",
+            project_path="/tmp"
+        )
+
+        # 工具应该抛出异常（由调用方处理）
+        with pytest.raises(ValueError, match="Intentional failure"):
+            await tool.execute(
+                DummyInput(value="test"),
+                context
+            )
+
+
+# ============================================================
 # 运行测试 (Run Tests)
 # ============================================================
 

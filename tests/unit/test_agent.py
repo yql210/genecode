@@ -600,6 +600,181 @@ class TestAllAgentTypes:
         assert len(factory._agents) >= 5
 
 
+    @pytest.mark.asyncio
+    async def test_run_session_not_found(self):
+        """测试运行代理时会话不存在"""
+        agent = BuildAgent()
+
+        with pytest.raises(ValueError, match="会话不存在"):
+            async for _ in agent.run("nonexistent_session", "Hello"):
+                pass
+
+    @pytest.mark.asyncio
+    async def test_run_with_text_chunks(self):
+        """测试运行代理时返回文本块
+
+        【测试场景】
+            - LLM 返回多个文本块
+            - 所有文本块都应该被 yield
+        """
+        agent = BuildAgent()
+
+        # 创建会话
+        session_manager = get_session_manager()
+        session = session_manager.create_session(
+            project_path="/tmp/test",
+            agent_name="build"
+        )
+
+        # Mock LLM 返回多个文本块
+        async def mock_generate(messages, tools, stream=True):
+            yield Chunk(type="text", content="Hello, ")
+            yield Chunk(type="text", content="World!")
+
+        with patch('genecode.core.agent.LLMProviderFactory') as mock_factory_class:
+            mock_factory_instance = MagicMock()
+            mock_provider = MagicMock()
+            mock_provider.generate = mock_generate
+            mock_factory_instance.create.return_value = mock_provider
+            mock_factory_class.return_value = mock_factory_instance
+
+            with patch('genecode.core.agent.get_config') as mock_get_config:
+                mock_config = MagicMock()
+                mock_config.model = "claude-sonnet-4"
+                mock_provider_config = MagicMock()
+                mock_provider_config.api_key = "test"
+                mock_config.provider = {"anthropic": mock_provider_config}
+                mock_get_config.return_value = mock_config
+
+                # 运行代理
+                chunks = []
+                async for chunk in agent.run(session.id, "Hello"):
+                    chunks.append(chunk)
+
+                # 验证
+                assert len(chunks) == 2
+                assert chunks[0].content == "Hello, "
+                assert chunks[1].content == "World!"
+
+
+# ============================================================
+# 测试 PlanAgent 运行 (Test PlanAgent Run)
+# ============================================================
+
+class TestPlanAgentRun:
+    """PlanAgent 运行测试"""
+
+    @pytest.mark.asyncio
+    async def test_plan_agent_run_session_not_found(self):
+        """测试 PlanAgent 会话不存在"""
+        from genecode.core.agent import PlanAgent
+
+        agent = PlanAgent()
+
+        with pytest.raises(ValueError, match="会话不存在"):
+            async for _ in agent.run("nonexistent_session", "Plan this"):
+                pass
+
+
+# ============================================================
+# 测试 ExploreAgent 运行 (Test ExploreAgent Run)
+# ============================================================
+
+class TestExploreAgentRun:
+    """ExploreAgent 运行测试"""
+
+    @pytest.mark.asyncio
+    async def test_explore_agent_run_session_not_found(self):
+        """测试 ExploreAgent 会话不存在"""
+        from genecode.core.agent import ExploreAgent
+
+        agent = ExploreAgent()
+
+        with pytest.raises(ValueError, match="会话不存在"):
+            async for _ in agent.run("nonexistent_session", "Explore this"):
+                pass
+
+
+# ============================================================
+# 测试 _prepare_messages (Test _prepare_messages)
+# ============================================================
+
+class TestPrepareMessages:
+    """_prepare_messages 方法测试"""
+
+    def test_prepare_messages_empty_session(self):
+        """测试空会话的消息准备"""
+        from genecode.core.agent import AgentConfig
+
+        config = AgentConfig(
+            name="test",
+            system_prompt="Custom prompt"
+        )
+        agent = MockAgent(config)
+
+        session = Session(project_path="/tmp")
+
+        messages = agent._prepare_messages(session)
+
+        # 应该只有系统消息
+        assert len(messages) == 1
+        assert messages[0].role == "system"
+        assert "Custom prompt" in messages[0].content
+
+    def test_prepare_messages_with_history(self):
+        """测试带历史记录的消息准备"""
+        from genecode.core.agent import AgentConfig
+
+        config = AgentConfig(name="test")
+        agent = MockAgent(config)
+
+        session = Session(project_path="/tmp")
+        session.add_message(Message(role="user", content="First message"))
+        session.add_message(Message(role="assistant", content="First response"))
+        session.add_message(Message(role="user", content="Second message"))
+
+        messages = agent._prepare_messages(session)
+
+        # 系统消息 + 3条历史消息
+        assert len(messages) == 4
+        assert messages[0].role == "system"
+        assert messages[1].role == "user"
+        assert messages[1].content == "First message"
+        assert messages[2].role == "assistant"
+        assert messages[3].role == "user"
+        assert messages[3].content == "Second message"
+
+
+# ============================================================
+# 测试 AgentFactory 所有代理 (Test AgentFactory All Agents)
+# ============================================================
+
+class TestAgentFactoryAllAgents:
+    """AgentFactory 所有代理测试"""
+
+    def test_factory_contains_all_built_in_agents(self):
+        """测试工厂包含所有内置代理"""
+        factory = AgentFactory()
+
+        # 验证所有内置代理都已注册
+        built_in_agents = [
+            "build",
+            "plan",
+            "explore",
+            "debug",
+            "general"
+        ]
+
+        for agent_name in built_in_agents:
+            assert agent_name in factory._agents, f"缺少代理: {agent_name}"
+
+        # 验证可以创建所有代理
+        for agent_name in built_in_agents:
+            agent = factory.create(agent_name)
+            assert agent is not None
+            assert agent.config.name == agent_name
+
+
 # ============================================================
 # 运行测试 (Run Tests)
 # ============================================================
