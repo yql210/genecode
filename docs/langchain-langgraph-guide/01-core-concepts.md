@@ -123,14 +123,47 @@ print(response.content)
 #### 1. State（状态）
 
 ```python
+# Phase 2 (LangGraph 集成后) 的状态定义格式
 from typing import TypedDict, Annotated
 from langgraph.graph import add_messages
 
 class AgentState(TypedDict):
-    """代理状态定义"""
+    """代理状态定义 (LangGraph 格式)"""
     messages: Annotated[list, add_messages]  # 消息历史
     current_task: str | None                  # 当前任务
     next_action: str | None                   # 下一步动作
+```
+
+**注意：** 上述代码展示的是 LangGraph 要求的 TypedDict 格式，将在 Phase 2 实现。
+
+**Phase 1 当前实现** 使用 Pydantic BaseModel：
+
+```python
+# genecode/core/agent/__init__.py:51
+from pydantic import BaseModel, Field
+from typing import List, Optional
+
+class AgentState(BaseModel):
+    """代理状态 (Phase 1 实现)
+
+    【为什么用 BaseModel 而非 TypedDict】
+        1. 自动验证：输入时自动检查类型
+        2. 默认值：支持字段默认值
+        3. 序列化：自动 JSON 序列化/反序列化
+        4. IDE 支持：更好的代码提示
+    """
+    messages: List[LLMessage] = Field(
+        default_factory=list,
+        description="消息历史"
+    )
+    current_task: Optional[str] = Field(
+        default=None,
+        description="当前任务"
+    )
+    next_action: Optional[str] = Field(
+        default=None,
+        description="下一步动作"
+    )
 ```
 
 #### 2. Nodes（节点）

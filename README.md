@@ -10,7 +10,30 @@
 
 ## 简介
 
-GeneCode 是一个教培性质的企业级 AI 编程代理平台项目。它不仅是一个功能完整的 AI 编程助手，更是一个学习现代 Python 后端开发的教学资源。
+GeneCode 是一个受 [OpenCode](https://github.com/anomalyco/opencode) 启发的 **Python 教育项目**，旨在通过实际代码教授 LangChain 和 LangGraph 等 AI Agent 开发技术。
+
+### 项目定位
+
+| 方面 | OpenCode | GeneCode |
+|------|----------|----------|
+| **主要语言** | TypeScript | Python |
+| **核心目标** | 生产环境使用 | 教育学习 |
+| **AI 框架** | 自定义实现 | LangGraph (Phase 2) |
+| **代码风格** | 专业标准 | 教学注释 (中文) |
+
+### 适用场景
+
+✅ **适合学习：**
+- LangChain/LangGraph 基础概念
+- AI Agent 架构设计
+- 工具系统实现
+- 权限引擎设计
+- 多代理协作模式
+
+❌ **不适合：**
+- 生产环境部署
+- 高性能场景
+- 大规模团队使用
 
 **当前状态：Phase 6 高级功能已完成** - 核心功能完整，CLI 客户端功能齐全，ACP REST API 已实现，支持标准协议通信，Bash 命令智能解析已完成，可扩展插件系统已实现，LSP/MCP/PTY 集成已完成，会话高级功能已实现。
 
@@ -71,8 +94,30 @@ GeneCode 是一个教培性质的企业级 AI 编程代理平台项目。它不�
 #### 规划中 (Phase 7+) 🚧
 
 - OpenAI/Google 等多 LLM 提供商支持
-- LangGraph 工作流编排
 - 持久化存储扩展
+
+---
+
+## LangGraph 集成状态
+
+### Phase 1 (当前实现)
+- 使用自定义实现的 Agent 工作流
+- 核心功能完整可用
+- 适合学习 Agent 基础概念
+- 位置：`genecode/core/agent/__init__.py:358-433`
+
+### Phase 2 (计划中)
+- 完整集成 LangGraph 框架
+- 支持可视化工作流 (StateGraph)
+- 更强大的状态管理
+- 支持条件边、并行边等高级特性
+
+**如需提前体验 Phase 2 功能：**
+```bash
+pip install -e ".[langgraph]"
+```
+
+**说明：** 当前项目声明了 LangChain/LangGraph 依赖，但 Phase 1 使用的是自定义简化实现以降低学习门槛。Phase 2 将完成完整集成。
 
 ## 快速开始
 
@@ -415,8 +460,10 @@ def run_command(
 ## 技术栈
 
 - **语言**: Python 3.11+
-- **AI 框架**: LangChain + LangGraph
 - **LLM**: Anthropic Claude
+- **AI 框架**:
+  - Phase 1: 自定义工作流实现
+  - Phase 2 (计划): LangChain + LangGraph
 - **CLI**: Typer + Rich
 - **数据验证**: Pydantic v2
 - **命令解析**: tree-sitter + tree-sitter-bash
@@ -425,7 +472,7 @@ def run_command(
 - **MCP 协议**: stdio/SSE 传输, JSON-RPC 2.0
 - **PTY 支持**: ptyprocess
 - **存储**: aiosqlite (SQLite)
-- **测试**: pytest + pytest-asyncio (848 tests, 75% coverage)
+- **测试**: pytest + pytest-asyncio (917 tests, 78% coverage)
 - **代码质量**: black, ruff, mypy
 
 ## 插件系统

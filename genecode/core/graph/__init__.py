@@ -1,148 +1,93 @@
 """
 ============================================================
-GeneCode - LangGraph 工作流模块
+GeneCode - 工作流图模块
 ============================================================
 
-本模块定义基于 LangGraph 的工作流编排。
+【模块状态】Phase 1 - 占位符模块
 
-【模块职责】
-    1. 定义代理状态（AgentState）
-    2. 构建工作流图
-    3. 定义工作流节点
-    4. 处理状态转换
+【说明】
+    本模块目前为占位符，实际的工作流逻辑在 agent 模块的
+    Agent.run() 方法中实现。
 
-【设计模式】
-    - 状态机模式: LangGraph StateGraph
-    - 节点模式: 每个节点是一个处理步骤
+【Phase 1 实现方式】
+    - 使用自定义的循环实现工作流
+    - 位置: genecode/core/agent/__init__.py:358-433
+    - 优点: 简单直观，易于学习
+    - 缺点: 无可视化，缺少 LangGraph 高级特性
 
-【工作流节点】
-    - llm_node: LLM 生成节点
-    - tool_node: 工具执行节点
-    - end_node: 结束节点
+【Phase 2 计划】
+    - 完整集成 LangGraph
+    - 支持 StateGraph 编译
+    - 可视化工作流图
+    - 支持条件边、并行边等高级特性
+
+【迁移指南】
+    当 Phase 2 完成后，Agent.run() 将改为：
+
+    ```python
+    async def run(self, ...):
+        graph = get_agent_graph()  # 获取编译好的图
+        result = await graph.ainvoke(initial_state)
+        return result
+    ```
 
 【相关文件】
-    - 代理: genecode/core/agent/
-    - 工具: genecode/core/tool/
+    - Agent 实现: genecode/core/agent/__init__.py
+    - 工具系统: genecode/core/tool/
+    - LangGraph 教程: docs/langchain-langgraph-guide/01-core-concepts.md
 """
 
-from typing import Any, Dict, List, Optional, TypedDict, Annotated
-from pydantic import BaseModel, Field
-
-# Phase 1 使用简化实现，Phase 2 集成 LangGraph
-# 这里先定义接口，实际逻辑在 agent 模块中实现
+from typing import Any, Dict, List
 
 
 # ============================================================
-# 代理状态定义 (Agent State)
+# Phase 1: 占位符导出
 # ============================================================
 
-class AgentState(TypedDict):
-    """代理状态
+# 当前实现：占位符
+# 实际逻辑见: genecode/core/agent/__init__.py:358-433
 
-    【技术点】TypedDict
-        使用 Python 类型提示定义字典结构
 
-    属性说明:
-        messages: 消息列表（带 add_messages reducer）
-        current_task: 当前任务
-        tools: 可用工具列表
-        next_action: 下一个动作
+# ============================================================
+# Phase 2: LangGraph 集成 (计划中)
+# ============================================================
+
+def get_agent_graph():
+    """获取编译后的 Agent 图 (Phase 2)
+
+    【当前状态】返回 None (Phase 1)
+
+    【Phase 2 实现】
+        ```python
+        from langgraph.graph import StateGraph, END, START
+
+        def build_agent_graph():
+            workflow = StateGraph(AgentState)
+            workflow.add_node("llm", llm_node)
+            workflow.add_node("tools", tool_node)
+            workflow.add_edge(START, "llm")
+            workflow.add_conditional_edges("llm", should_continue, {...})
+            return workflow.compile()
+        ```
+
+    Returns:
+        None (Phase 1)
+        StateGraph (Phase 2)
+
+    Raises:
+        RuntimeError: 如果 LangGraph 未安装 (Phase 2)
     """
-
-    messages: Annotated[List, "add_messages"]
-    current_task: Optional[str]
-    tools: List[Dict[str, Any]]
-    next_action: Optional[str]
+    # Phase 1: 返回 None
+    return None
 
 
 # ============================================================
-# 工作流节点 (Workflow Nodes)
+# 导出接口
 # ============================================================
 
-class WorkflowNodes:
-    """工作流节点集合
-
-    【设计模式】静态工厂方法
-        提供各种节点的创建方法
-
-    在 LangGraph 中，节点是处理状态的函数。
-    """
-
-    @staticmethod
-    def llm_node(state: AgentState) -> AgentState:
-        """LLM 生成节点
-
-        【功能】调用 LLM 生成响应
-
-        【输入】状态包含消息和工具列表
-        【输出】更新后的状态，包含 LLM 响应
-
-        Args:
-            state: 当前状态
-
-        Returns:
-            AgentState: 更新后的状态
-
-        Note:
-            实际实现在 agent 模块中
-        """
-        # 实际逻辑在 Agent.run() 方法中
-        return state
-
-    @staticmethod
-    def tool_node(state: AgentState) -> AgentState:
-        """工具执行节点
-
-        【功能】执行 LLM 请求的工具调用
-
-        【输入】状态包含待执行的工具调用
-        【输出】更新后的状态，包含工具结果
-
-        Args:
-            state: 当前状态
-
-        Returns:
-            AgentState: 更新后的状态
-
-        Note:
-            实际逻辑在 Agent._handle_tool_call() 方法中
-        """
-        # 实际逻辑在 Agent._handle_tool_call() 方法中
-        return state
-
-
-# ============================================================
-# 工作流构建器 (Workflow Builder)
-# ============================================================
-
-class WorkflowBuilder:
-    """工作流构建器
-
-    【功能】构建 LangGraph 工作流
-
-    【Phase 1】使用简化实现
-        直接在 Agent.run() 中实现逻辑
-
-    【Phase 2】集成 LangGraph
-        使用 StateGraph 构建可视化工作流
-
-    使用示例:
-        >>> builder = WorkflowBuilder()
-        >>> graph = builder.build_graph()
-        >>> result = await graph.ainvoke(initial_state)
-    """
-
-    def build_graph(self):
-        """构建工作流图
-
-        【Phase 1】返回简化实现
-        【Phase 2】返回 StateGraph 实例
-
-        Returns:
-            工作流对象
-        """
-        # Phase 1: 简化实现
-        return None
+__all__ = [
+    "get_agent_graph",
+]
 
 
 # ============================================================
@@ -152,18 +97,28 @@ class WorkflowBuilder:
 def example_usage():
     """使用示例"""
 
-    # 创建工作流
-    builder = WorkflowBuilder()
-    graph = builder.build_graph()
+    # Phase 1: 当前使用 Agent.run()
+    # from genecode.core.agent import AgentFactory
+    # agent = AgentFactory().create("build")
+    # await agent.run(session_id, user_message)
 
-    # 定义初始状态
-    initial_state: AgentState = {
-        "messages": [],
-        "current_task": "测试任务",
-        "tools": [],
-        "next_action": "continue"
-    }
+    # Phase 2: 将使用图
+    # graph = get_agent_graph()
+    # result = await graph.ainvoke(initial_state)
+
+    pass
 
 
 if __name__ == "__main__":
-    example_usage()
+    print("GeneCode 工作流图模块")
+    print("=" * 50)
+    print("当前状态: Phase 1 - 占位符")
+    print("实际逻辑位置: genecode/core/agent/__init__.py:358-433")
+    print()
+    print("Phase 2 计划:")
+    print("  - 集成 LangGraph")
+    print("  - 支持可视化工作流")
+    print("  - 支持条件边、并行边")
+    print()
+    print("安装 LangGraph (可选):")
+    print("  pip install -e '.[langgraph]'")
