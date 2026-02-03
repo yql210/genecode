@@ -39,6 +39,7 @@ from typing import Any, Dict, Optional
 # 基础异常类
 # ============================================================
 
+
 class GeneCodeException(Exception):
     """GeneCode 基础异常
 
@@ -55,7 +56,7 @@ class GeneCodeException(Exception):
         self,
         message: str,
         details: Optional[Dict[str, Any]] = None,
-        original_error: Optional[Exception] = None
+        original_error: Optional[Exception] = None,
     ):
         self.message = message
         self.details = details or {}
@@ -71,7 +72,7 @@ class GeneCodeException(Exception):
         return {
             "error_type": self.__class__.__name__,
             "message": self.message,
-            "details": self.details
+            "details": self.details,
         }
 
     def __str__(self) -> str:
@@ -83,8 +84,10 @@ class GeneCodeException(Exception):
 # Agent 相关异常
 # ============================================================
 
+
 class AgentError(GeneCodeException):
     """Agent 异常基类"""
+
     pass
 
 
@@ -98,17 +101,10 @@ class AgentNotFoundError(AgentError):
         ... )
     """
 
-    def __init__(
-        self,
-        agent_name: str,
-        available_agents: Optional[list] = None
-    ):
+    def __init__(self, agent_name: str, available_agents: Optional[list] = None):
         super().__init__(
             message=f"Agent 未找到: {agent_name}",
-            details={
-                "agent_name": agent_name,
-                "available_agents": available_agents or []
-            }
+            details={"agent_name": agent_name, "available_agents": available_agents or []},
         )
 
 
@@ -131,16 +127,12 @@ class AgentExecutionError(AgentError):
         agent_name: str,
         session_id: str,
         reason: str = "执行失败",
-        original_error: Optional[Exception] = None
+        original_error: Optional[Exception] = None,
     ):
         super().__init__(
             message=f"Agent 执行失败: {agent_name}",
-            details={
-                "agent_name": agent_name,
-                "session_id": session_id,
-                "reason": reason
-            },
-            original_error=original_error
+            details={"agent_name": agent_name, "session_id": session_id, "reason": reason},
+            original_error=original_error,
         )
 
 
@@ -148,8 +140,10 @@ class AgentExecutionError(AgentError):
 # Tool 相关异常
 # ============================================================
 
+
 class ToolError(GeneCodeException):
     """Tool 异常基类"""
+
     pass
 
 
@@ -160,17 +154,10 @@ class ToolNotFoundError(ToolError):
         >>> raise ToolNotFoundError("read", ["bash", "grep", "glob"])
     """
 
-    def __init__(
-        self,
-        tool_name: str,
-        available_tools: Optional[list] = None
-    ):
+    def __init__(self, tool_name: str, available_tools: Optional[list] = None):
         super().__init__(
             message=f"Tool 未找到: {tool_name}",
-            details={
-                "tool_name": tool_name,
-                "available_tools": available_tools or []
-            }
+            details={"tool_name": tool_name, "available_tools": available_tools or []},
         )
 
 
@@ -185,23 +172,12 @@ class ToolExecutionError(ToolError):
         ... )
     """
 
-    def __init__(
-        self,
-        tool_name: str,
-        reason: str,
-        details: Optional[Dict[str, Any]] = None
-    ):
-        merged_details = {
-            "tool_name": tool_name,
-            "reason": reason
-        }
+    def __init__(self, tool_name: str, reason: str, details: Optional[Dict[str, Any]] = None):
+        merged_details = {"tool_name": tool_name, "reason": reason}
         if details:
             merged_details.update(details)
 
-        super().__init__(
-            message=f"Tool 执行失败: {tool_name} - {reason}",
-            details=merged_details
-        )
+        super().__init__(message=f"Tool 执行失败: {tool_name} - {reason}", details=merged_details)
 
 
 class ToolValidationError(ToolError):
@@ -215,17 +191,10 @@ class ToolValidationError(ToolError):
         ... )
     """
 
-    def __init__(
-        self,
-        tool_name: str,
-        validation_errors: Dict[str, str]
-    ):
+    def __init__(self, tool_name: str, validation_errors: Dict[str, str]):
         super().__init__(
             message=f"Tool 输入验证失败: {tool_name}",
-            details={
-                "tool_name": tool_name,
-                "errors": validation_errors
-            }
+            details={"tool_name": tool_name, "errors": validation_errors},
         )
 
 
@@ -233,8 +202,10 @@ class ToolValidationError(ToolError):
 # Permission 相关异常
 # ============================================================
 
+
 class PermissionError(GeneCodeException):
     """权限异常基类"""
+
     pass
 
 
@@ -249,19 +220,10 @@ class PermissionDeniedError(PermissionError):
         ... )
     """
 
-    def __init__(
-        self,
-        tool: str,
-        operation: str,
-        reason: str = "权限不足"
-    ):
+    def __init__(self, tool: str, operation: str, reason: str = "权限不足"):
         super().__init__(
             message=f"权限拒绝: {tool}",
-            details={
-                "tool": tool,
-                "operation": operation,
-                "reason": reason
-            }
+            details={"tool": tool, "operation": operation, "reason": reason},
         )
 
 
@@ -276,19 +238,10 @@ class PermissionAskError(PermissionError):
         ... )
     """
 
-    def __init__(
-        self,
-        tool: str,
-        operation: str,
-        prompt: str
-    ):
+    def __init__(self, tool: str, operation: str, prompt: str):
         super().__init__(
             message=f"需要批准: {tool}",
-            details={
-                "tool": tool,
-                "operation": operation,
-                "prompt": prompt
-            }
+            details={"tool": tool, "operation": operation, "prompt": prompt},
         )
 
 
@@ -296,8 +249,10 @@ class PermissionAskError(PermissionError):
 # Session 相关异常
 # ============================================================
 
+
 class SessionError(GeneCodeException):
     """Session 异常基类"""
+
     pass
 
 
@@ -310,8 +265,7 @@ class SessionNotFoundError(SessionError):
 
     def __init__(self, session_id: str):
         super().__init__(
-            message=f"Session 未找到: {session_id}",
-            details={"session_id": session_id}
+            message=f"Session 未找到: {session_id}", details={"session_id": session_id}
         )
 
 
@@ -319,8 +273,10 @@ class SessionNotFoundError(SessionError):
 # LLM 相关异常
 # ============================================================
 
+
 class LLMError(GeneCodeException):
     """LLM 异常基类"""
+
     pass
 
 
@@ -334,17 +290,10 @@ class LLMTimeoutError(LLMError):
         ... )
     """
 
-    def __init__(
-        self,
-        provider: str,
-        timeout_seconds: float
-    ):
+    def __init__(self, provider: str, timeout_seconds: float):
         super().__init__(
             message=f"LLM 请求超时: {provider}",
-            details={
-                "provider": provider,
-                "timeout": timeout_seconds
-            }
+            details={"provider": provider, "timeout": timeout_seconds},
         )
 
 
@@ -366,7 +315,7 @@ class LLMRateLimitError(LLMError):
         self,
         provider: str,
         retry_after: Optional[int] = None,
-        original_error: Optional[Exception] = None
+        original_error: Optional[Exception] = None,
     ):
         message = f"LLM 速率限制: {provider}"
         if retry_after:
@@ -376,11 +325,7 @@ class LLMRateLimitError(LLMError):
         if retry_after is not None:
             details["retry_after"] = retry_after
 
-        super().__init__(
-            message=message,
-            details=details,
-            original_error=original_error
-        )
+        super().__init__(message=message, details=details, original_error=original_error)
 
 
 class LLMInvalidResponseError(LLMError):
@@ -393,17 +338,10 @@ class LLMInvalidResponseError(LLMError):
         ... )
     """
 
-    def __init__(
-        self,
-        provider: str,
-        reason: str
-    ):
+    def __init__(self, provider: str, reason: str):
         super().__init__(
             message=f"LLM 响应格式错误: {provider}",
-            details={
-                "provider": provider,
-                "reason": reason
-            }
+            details={"provider": provider, "reason": reason},
         )
 
 
@@ -411,8 +349,10 @@ class LLMInvalidResponseError(LLMError):
 # Config 相关异常
 # ============================================================
 
+
 class ConfigError(GeneCodeException):
     """配置异常基类"""
+
     pass
 
 
@@ -421,8 +361,7 @@ class ConfigNotFoundError(ConfigError):
 
     def __init__(self, config_path: str):
         super().__init__(
-            message=f"配置文件未找到: {config_path}",
-            details={"config_path": config_path}
+            message=f"配置文件未找到: {config_path}", details={"config_path": config_path}
         )
 
 
@@ -432,10 +371,7 @@ class ConfigValidationError(ConfigError):
     def __init__(self, config_path: str, errors: Dict[str, str]):
         super().__init__(
             message=f"配置验证失败: {config_path}",
-            details={
-                "config_path": config_path,
-                "errors": errors
-            }
+            details={"config_path": config_path, "errors": errors},
         )
 
 
@@ -446,33 +382,27 @@ class ConfigValidationError(ConfigError):
 __all__ = [
     # 基础
     "GeneCodeException",
-
     # Agent
     "AgentError",
     "AgentNotFoundError",
     "AgentExecutionError",
-
     # Tool
     "ToolError",
     "ToolNotFoundError",
     "ToolExecutionError",
     "ToolValidationError",
-
     # Permission
     "PermissionError",
     "PermissionDeniedError",
     "PermissionAskError",
-
     # Session
     "SessionError",
     "SessionNotFoundError",
-
     # LLM
     "LLMError",
     "LLMTimeoutError",
     "LLMRateLimitError",
     "LLMInvalidResponseError",
-
     # Config
     "ConfigError",
     "ConfigNotFoundError",

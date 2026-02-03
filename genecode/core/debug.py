@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 # 执行跟踪
 # ============================================================
 
+
 @dataclass
 class ExecutionTrace:
     """执行跟踪记录
@@ -57,22 +58,16 @@ class ExecutionTrace:
     tool_calls: int = 0
     is_looping: bool = False
 
-    def add_step(
-        self,
-        step_type: str,
-        details: Dict[str, Any]
-    ) -> None:
+    def add_step(self, step_type: str, details: Dict[str, Any]) -> None:
         """添加执行步骤
 
         Args:
             step_type: 步骤类型 (llm_call, tool_call, etc.)
             details: 步骤详情
         """
-        self.steps.append({
-            "timestamp": datetime.now().isoformat(),
-            "type": step_type,
-            "details": details
-        })
+        self.steps.append(
+            {"timestamp": datetime.now().isoformat(), "type": step_type, "details": details}
+        )
 
         if step_type == "llm_call":
             self.llm_calls += 1
@@ -97,25 +92,21 @@ class ExecutionTrace:
         if self.llm_calls > max_iterations:
             self.is_looping = True
             logger.warning(
-                f"检测到疑似死循环: LLM 调用次数 ({self.llm_calls}) "
-                f"超过阈值 ({max_iterations})"
+                f"检测到疑似死循环: LLM 调用次数 ({self.llm_calls}) " f"超过阈值 ({max_iterations})"
             )
             return True
 
         # 检查工具调用模式重复
         if len(self.steps) >= 6:
             last_tools = [
-                s["details"].get("tool_name")
-                for s in self.steps[-6:]
-                if s["type"] == "tool_call"
+                s["details"].get("tool_name") for s in self.steps[-6:] if s["type"] == "tool_call"
             ]
 
             # 如果最近 6 次工具调用都是同一个工具
             if len(set(last_tools)) == 1 and len(last_tools) >= 3:
                 self.is_looping = True
                 logger.warning(
-                    f"检测到疑似死循环: 重复调用工具 {last_tools[0]} "
-                    f"{len(last_tools)} 次"
+                    f"检测到疑似死循环: 重复调用工具 {last_tools[0]} " f"{len(last_tools)} 次"
                 )
                 return True
 
@@ -137,7 +128,7 @@ class ExecutionTrace:
             "llm_calls": self.llm_calls,
             "tool_calls": self.tool_calls,
             "is_looping": self.is_looping,
-            "last_steps": self.steps[-5:] if len(self.steps) > 5 else self.steps
+            "last_steps": self.steps[-5:] if len(self.steps) > 5 else self.steps,
         }
 
 
@@ -181,15 +172,15 @@ def format_trace_debug(trace: ExecutionTrace) -> str:
         "║ 最近步骤:                                                   ║",
     ]
 
-    for step in summary['last_steps']:
-        timestamp = step['timestamp'][-8:]  # 只取时间部分
-        step_type = step['type']
-        details_str = str(step['details'])[:40]
+    for step in summary["last_steps"]:
+        timestamp = step["timestamp"][-8:]  # 只取时间部分
+        step_type = step["type"]
+        details_str = str(step["details"])[:40]
 
         line = f"║  {timestamp} [{step_type}] {details_str:<40} ║"
         lines.append(line)
 
-    if summary['is_looping']:
+    if summary["is_looping"]:
         lines.append("╠════════════════════════════════════════════════════════════╣")
         lines.append("║ ⚠️  警告: 检测到疑似死循环！                                  ║")
         lines.append("║ 建议: 检查 max_iterations 参数或 should_continue 函数         ║")
@@ -202,6 +193,7 @@ def format_trace_debug(trace: ExecutionTrace) -> str:
 # ============================================================
 # 循环检测器
 # ============================================================
+
 
 class LoopDetector:
     """死循环检测器
@@ -233,7 +225,7 @@ class LoopDetector:
         simplified = {
             "current_task": state.get("current_task"),
             "next_action": state.get("next_action"),
-            "message_count": len(state.get("messages", []))
+            "message_count": len(state.get("messages", [])),
         }
 
         self.state_history.append(simplified)
@@ -253,16 +245,13 @@ class LoopDetector:
 
         # 检查所有状态是否相同
         first = self.state_history[0]
-        all_same = all(
-            s == first
-            for s in self.state_history[1:]
-        )
+        all_same = all(s == first for s in self.state_history[1:])
 
         if all_same:
             return {
                 "type": "stuck_state",
                 "state": first,
-                "repetition_count": len(self.state_history)
+                "repetition_count": len(self.state_history),
             }
 
         # 检查是否在两个状态之间振荡
@@ -271,7 +260,7 @@ class LoopDetector:
             return {
                 "type": "oscillation",
                 "states": list(set(str(s) for s in self.state_history)),
-                "frequency": self.state_history.count(self.state_history[0])
+                "frequency": self.state_history.count(self.state_history[0]),
             }
 
         return None
@@ -280,6 +269,7 @@ class LoopDetector:
 # ============================================================
 # 性能监控
 # ============================================================
+
 
 @dataclass
 class PerformanceStats:
@@ -299,19 +289,11 @@ class PerformanceStats:
 
     def get_llm_avg_time(self) -> float:
         """获取 LLM 平均调用时间"""
-        return (
-            self.llm_total_time / self.llm_call_count
-            if self.llm_call_count > 0
-            else 0.0
-        )
+        return self.llm_total_time / self.llm_call_count if self.llm_call_count > 0 else 0.0
 
     def get_tool_avg_time(self) -> float:
         """获取工具平均执行时间"""
-        return (
-            self.tool_total_time / self.tool_call_count
-            if self.tool_call_count > 0
-            else 0.0
-        )
+        return self.tool_total_time / self.tool_call_count if self.tool_call_count > 0 else 0.0
 
     def to_dict(self) -> Dict[str, Any]:
         """转换为字典"""
@@ -321,7 +303,7 @@ class PerformanceStats:
             "llm_call_count": self.llm_call_count,
             "tool_call_count": self.tool_call_count,
             "llm_avg_time": self.get_llm_avg_time(),
-            "tool_avg_time": self.get_tool_avg_time()
+            "tool_avg_time": self.get_tool_avg_time(),
         }
 
 

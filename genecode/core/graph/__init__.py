@@ -41,6 +41,7 @@ import logging
 try:
     from langgraph.graph import StateGraph, END, START
     from langgraph.graph.message import add_messages
+
     LANGGRAPH_AVAILABLE = True
 except ImportError:
     LANGGRAPH_AVAILABLE = False
@@ -55,6 +56,7 @@ logger = logging.getLogger(__name__)
 # ============================================================
 # 状态定义 (TypedDict for LangGraph)
 # ============================================================
+
 
 class AgentState(TypedDict):
     """Agent 状态定义 (LangGraph 格式)
@@ -89,6 +91,7 @@ class AgentState(TypedDict):
 # 输入/输出模型
 # ============================================================
 
+
 class GraphInput:
     """图输入模型
 
@@ -98,12 +101,7 @@ class GraphInput:
         max_iterations: 最大迭代次数
     """
 
-    def __init__(
-        self,
-        message: str,
-        session_id: str,
-        max_iterations: int = 10
-    ):
+    def __init__(self, message: str, session_id: str, max_iterations: int = 10):
         self.message = message
         self.session_id = session_id
         self.max_iterations = max_iterations
@@ -118,12 +116,7 @@ class GraphOutput:
         iterations: 实际迭代次数
     """
 
-    def __init__(
-        self,
-        messages: List[Dict[str, Any]],
-        final_response: str,
-        iterations: int
-    ):
+    def __init__(self, messages: List[Dict[str, Any]], final_response: str, iterations: int):
         self.messages = messages
         self.final_response = final_response
         self.iterations = iterations
@@ -132,6 +125,7 @@ class GraphOutput:
 # ============================================================
 # 节点函数
 # ============================================================
+
 
 async def _llm_node(state: AgentState, config=None) -> AgentState:
     """LLM 生成节点
@@ -186,8 +180,7 @@ async def _llm_node(state: AgentState, config=None) -> AgentState:
         raise ValueError("未配置 Anthropic 提供商")
 
     provider = LLMProviderFactory().create(
-        "anthropic",
-        {"api_key": provider_config.api_key, "model": cfg.model}
+        "anthropic", {"api_key": provider_config.api_key, "model": cfg.model}
     )
 
     # 获取工具
@@ -205,10 +198,7 @@ async def _llm_node(state: AgentState, config=None) -> AgentState:
             if chunk.type == "text":
                 response_content += chunk.content
             elif chunk.type == "tool_call":
-                tool_calls.append({
-                    "name": chunk.tool_name,
-                    "args": chunk.tool_args or {}
-                })
+                tool_calls.append({"name": chunk.tool_name, "args": chunk.tool_args or {}})
     except Exception as e:
         logger.error(f"LLM 调用失败: {e}")
         response_content = f"错误: {str(e)}"
@@ -216,11 +206,8 @@ async def _llm_node(state: AgentState, config=None) -> AgentState:
     # 构建返回状态
     new_state: AgentState = {
         **state,
-        "messages": [{
-            "role": "assistant",
-            "content": response_content
-        }],
-        "iteration": state.get("iteration", 0) + 1
+        "messages": [{"role": "assistant", "content": response_content}],
+        "iteration": state.get("iteration", 0) + 1,
     }
 
     # 决定下一步
@@ -279,27 +266,20 @@ async def _tool_node(state: AgentState, config=None) -> AgentState:
     tool_results = []
 
     for tool_call in tool_calls:
-        result = await agent._handle_tool_call(
-            session,
-            tool_call["name"],
-            tool_call["args"]
-        )
-        tool_results.append({
-            "tool": tool_call["name"],
-            "result": result
-        })
+        result = await agent._handle_tool_call(session, tool_call["name"], tool_call["args"])
+        tool_results.append({"tool": tool_call["name"], "result": result})
 
     # 构建返回状态
     new_state: AgentState = {
         **state,
-        "messages": [{
-            "role": "user",
-            "content": f"工具执行结果:\n" + "\n".join([
-                f"- {r['tool']}: {r['result']}"
-                for r in tool_results
-            ])
-        }],
-        "next_action": "llm"
+        "messages": [
+            {
+                "role": "user",
+                "content": f"工具执行结果:\n"
+                + "\n".join([f"- {r['tool']}: {r['result']}" for r in tool_results]),
+            }
+        ],
+        "next_action": "llm",
     }
 
     # 检查是否超过最大迭代次数
@@ -347,6 +327,7 @@ def _should_continue(state: AgentState) -> Literal["llm", "tools", "end"]:
 # 图构建器
 # ============================================================
 
+
 def build_agent_graph() -> StateGraph:
     """构建 Agent 工作流图
 
@@ -380,9 +361,7 @@ def build_agent_graph() -> StateGraph:
         RuntimeError: 如果 LangGraph 未安装
     """
     if not LANGGRAPH_AVAILABLE:
-        raise RuntimeError(
-            "LangGraph 未安装。请运行: pip install -e '.[langgraph]'"
-        )
+        raise RuntimeError("LangGraph 未安装。请运行: pip install -e '.[langgraph]'")
 
     # 创建图
     workflow = StateGraph(AgentState)
@@ -396,13 +375,7 @@ def build_agent_graph() -> StateGraph:
 
     # 添加条件边
     workflow.add_conditional_edges(
-        "llm",
-        _should_continue,
-        {
-            "tools": "tools",
-            "llm": "llm",
-            "end": END
-        }
+        "llm", _should_continue, {"tools": "tools", "llm": "llm", "end": END}
     )
 
     workflow.add_edge("tools", "llm")
@@ -429,9 +402,7 @@ def get_agent_graph():
     global _agent_graph
 
     if not LANGGRAPH_AVAILABLE:
-        raise RuntimeError(
-            "LangGraph 未安装。请运行: pip install -e '.[langgraph]'"
-        )
+        raise RuntimeError("LangGraph 未安装。请运行: pip install -e '.[langgraph]'")
 
     if _agent_graph is None:
         workflow = build_agent_graph()
@@ -444,11 +415,8 @@ def get_agent_graph():
 # 运行函数
 # ============================================================
 
-async def run_agent_graph(
-    message: str,
-    session_id: str,
-    max_iterations: int = 10
-) -> GraphOutput:
+
+async def run_agent_graph(message: str, session_id: str, max_iterations: int = 10) -> GraphOutput:
     """运行 Agent 图
 
     Args:
@@ -474,22 +442,16 @@ async def run_agent_graph(
 
     # 初始状态
     initial_state: AgentState = {
-        "messages": [
-            {"role": "user", "content": message}
-        ],
+        "messages": [{"role": "user", "content": message}],
         "max_iterations": max_iterations,
         "iteration": 0,
         "done": False,
         "current_task": None,
-        "next_action": "llm"
+        "next_action": "llm",
     }
 
     # 配置
-    config = {
-        "configurable": {
-            "session_id": session_id
-        }
-    }
+    config = {"configurable": {"session_id": session_id}}
 
     # 运行图
     logger.info(f"运行 Agent 图: session={session_id}, max_iterations={max_iterations}")
@@ -510,15 +472,14 @@ async def run_agent_graph(
     logger.info(f"Agent 图执行完成: iterations={iterations}, done={result.get('done')}")
 
     return GraphOutput(
-        messages=result["messages"],
-        final_response=final_response,
-        iterations=iterations
+        messages=result["messages"], final_response=final_response, iterations=iterations
     )
 
 
 # ============================================================
 # 工具函数
 # ============================================================
+
 
 def visualize_graph() -> str:
     """可视化图结构
@@ -563,6 +524,7 @@ def check_langgraph_available() -> bool:
 # 使用示例
 # ============================================================
 
+
 async def example_usage():
     """使用示例"""
 
@@ -592,6 +554,7 @@ async def example_usage():
 
 if __name__ == "__main__":
     import asyncio
+
     asyncio.run(example_usage())
 
 
@@ -604,12 +567,10 @@ __all__ = [
     "AgentState",
     "GraphInput",
     "GraphOutput",
-
     # 函数
     "run_agent_graph",
     "build_agent_graph",
     "get_agent_graph",
-
     # 工具
     "visualize_graph",
     "get_graph_mermaid",

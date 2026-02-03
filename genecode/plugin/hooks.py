@@ -69,6 +69,7 @@ from pydantic import BaseModel
 # 事件类型定义
 # ============================================================
 
+
 class Event(BaseModel):
     """基础事件
 
@@ -147,6 +148,7 @@ class Message(BaseModel):
 # ============================================================
 # 权限请求/响应类型
 # ============================================================
+
 
 class PermissionRequest(BaseModel):
     """权限请求
@@ -229,6 +231,7 @@ class PermissionResponse(BaseModel):
 # 工具上下文类型
 # ============================================================
 
+
 class ToolContext(BaseModel):
     """工具执行上下文
 
@@ -261,6 +264,7 @@ class ToolContext(BaseModel):
 # ============================================================
 # 钩子接口 (Plugin Hooks Interface)
 # ============================================================
+
 
 class PluginHooks(ABC):
     """插件钩子接口
@@ -314,7 +318,7 @@ class PluginHooks(ABC):
     # 生命周期钩子
     # ============================================================
 
-    async def on_load(self, context: 'PluginContext') -> None:
+    async def on_load(self, context: "PluginContext") -> None:
         """插件加载时钩子
 
         【执行时机】
@@ -383,12 +387,7 @@ class PluginHooks(ABC):
     # 工具钩子
     # ============================================================
 
-    async def on_tool_execute_before(
-        self,
-        tool: str,
-        args: dict,
-        context: ToolContext
-    ) -> None:
+    async def on_tool_execute_before(self, tool: str, args: dict, context: ToolContext) -> None:
         """工具执行前钩子
 
         【执行时机】
@@ -416,12 +415,7 @@ class PluginHooks(ABC):
         """
         pass
 
-    async def on_tool_execute_after(
-        self,
-        tool: str,
-        result: Any,
-        context: ToolContext
-    ) -> None:
+    async def on_tool_execute_after(self, tool: str, result: Any, context: ToolContext) -> None:
         """工具执行后钩子
 
         【执行时机】
@@ -475,10 +469,7 @@ class PluginHooks(ABC):
     # 权限钩子
     # ============================================================
 
-    async def on_permission_ask(
-        self,
-        request: PermissionRequest
-    ) -> Optional[PermissionResponse]:
+    async def on_permission_ask(self, request: PermissionRequest) -> Optional[PermissionResponse]:
         """权限请求时钩子
 
         【执行时机】

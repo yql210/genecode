@@ -137,11 +137,7 @@ class LSPClient(ABC):
         """
         pass
 
-    async def start(
-        self,
-        root_path: str,
-        root_uri: Optional[str] = None
-    ) -> None:
+    async def start(self, root_path: str, root_uri: Optional[str] = None) -> None:
         """启动 LSP 服务器进程
 
         【执行流程】
@@ -178,7 +174,7 @@ class LSPClient(ABC):
             *self.args,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE
+            stderr=asyncio.subprocess.PIPE,
         )
 
         if self.process.stdin is None or self.process.stdout is None:
@@ -222,36 +218,25 @@ class LSPClient(ABC):
                 "textDocument": {
                     "hover": {"contentFormat": ["markdown", "plaintext"]},
                     "completion": {
-                        "completionItem": {
-                            "snippetSupport": True,
-                            "commitCharactersSupport": True
-                        }
+                        "completionItem": {"snippetSupport": True, "commitCharactersSupport": True}
                     },
                     "definition": {"dynamicRegistration": True},
                     "references": {"dynamicRegistration": True},
                     "documentSymbol": {
                         "dynamicRegistration": True,
-                        "hierarchicalDocumentSymbolSupport": True
+                        "hierarchicalDocumentSymbolSupport": True,
                     },
-                    "publishDiagnostics": {}
+                    "publishDiagnostics": {},
                 }
             },
-            "workspace": {
-                "applyEdit": True
-            }
+            "workspace": {"applyEdit": True},
         }
 
-        response = await self._send_request(
-            LSPMethod.INITIALIZE,
-            init_params
-        )
+        response = await self._send_request(LSPMethod.INITIALIZE, init_params)
 
         if response.is_error():
             error = response.error
-            raise LSPError(
-                f"初始化失败: {error['message']}",
-                code=error.get('code')
-            )
+            raise LSPError(f"初始化失败: {error['message']}", code=error.get("code"))
 
         # 发送 initialized 通知
         notification = LSPNotification(method=LSPMethod.INITIALIZED)
@@ -316,10 +301,7 @@ class LSPClient(ABC):
 
         response = await self._send_request(
             LSPMethod.TEXT_DOCUMENT_DOCUMENT_SYMBOL,
-            {
-                "textDocument": {"uri": uri},
-                "position": {"line": 0, "character": 0}
-            }
+            {"textDocument": {"uri": uri}, "position": {"line": 0, "character": 0}},
         )
 
         if response.is_error():
@@ -328,10 +310,7 @@ class LSPClient(ABC):
         return response.result or []
 
     async def get_completions(
-        self,
-        file_path: str,
-        line: int,
-        character: int
+        self, file_path: str, line: int, character: int
     ) -> List[Dict[str, Any]]:
         """获取代码补全
 
@@ -365,8 +344,8 @@ class LSPClient(ABC):
             {
                 "textDocument": {"uri": uri},
                 "position": {"line": line, "character": character},
-                "context": {"triggerKind": 1}
-            }
+                "context": {"triggerKind": 1},
+            },
         )
 
         if response.is_error():
@@ -382,10 +361,7 @@ class LSPClient(ABC):
         return items
 
     async def _send_request(
-        self,
-        method: str,
-        params: Optional[Dict[str, Any]] = None,
-        timeout: float = 30.0
+        self, method: str, params: Optional[Dict[str, Any]] = None, timeout: float = 30.0
     ) -> LSPResponse:
         """发送 LSP 请求并等待响应
 
@@ -432,10 +408,7 @@ class LSPClient(ABC):
         # 读取响应
         return await self._read_response(request.id, timeout)
 
-    async def _send_notification(
-        self,
-        notification: LSPNotification
-    ) -> None:
+    async def _send_notification(self, notification: LSPNotification) -> None:
         """发送 LSP 通知（不期望响应）
 
         Args:
@@ -451,11 +424,7 @@ class LSPClient(ABC):
         self.process.stdin.write(encoded)
         await self.process.stdin.drain()
 
-    async def _read_response(
-        self,
-        request_id: int,
-        timeout: float = 30.0
-    ) -> LSPResponse:
+    async def _read_response(self, request_id: int, timeout: float = 30.0) -> LSPResponse:
         """读取 LSP 响应
 
         【执行流程】
@@ -502,7 +471,7 @@ class LSPClient(ABC):
                 if not line:
                     raise LSPError("LSP 进程意外关闭")
 
-                line_str = line.decode('utf-8').strip()
+                line_str = line.decode("utf-8").strip()
                 if not line_str:
                     break  # 空行表示头结束
                 header_lines.append(line_str)
@@ -510,8 +479,8 @@ class LSPClient(ABC):
             # 解析 Content-Length
             content_length = None
             for header_line in header_lines:
-                if header_line.lower().startswith('content-length:'):
-                    content_length = int(header_line.split(':', 1)[1].strip())
+                if header_line.lower().startswith("content-length:"):
+                    content_length = int(header_line.split(":", 1)[1].strip())
                     break
 
             if content_length is None:
@@ -519,10 +488,11 @@ class LSPClient(ABC):
 
             # 读取消息体
             body_bytes = await self.process.stdout.readexactly(content_length)
-            body_str = body_bytes.decode('utf-8')
+            body_str = body_bytes.decode("utf-8")
 
             # 解析 JSON
             import json
+
             data = json.loads(body_str)
             return LSPResponse.from_dict(data)
 
@@ -532,13 +502,10 @@ class LSPClient(ABC):
 
         while remaining_timeout > 0:
             try:
-                response = await asyncio.wait_for(
-                    read_message(),
-                    remaining_timeout
-                )
+                response = await asyncio.wait_for(read_message(), remaining_timeout)
 
                 # 检查是否是我们等待的响应
-                if hasattr(response, 'id') and response.id == request_id:
+                if hasattr(response, "id") and response.id == request_id:
                     return response
 
                 # 更新剩余超时时间

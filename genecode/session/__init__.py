@@ -34,6 +34,7 @@ from uuid import uuid4
 # 消息模型 (Message Models)
 # ============================================================
 
+
 class Message(BaseModel):
     """消息模型
 
@@ -53,26 +54,11 @@ class Message(BaseModel):
         - system: 系统提示消息
     """
 
-    id: str = Field(
-        default_factory=lambda: str(uuid4()),
-        description="消息 ID"
-    )
-    role: str = Field(
-        ...,
-        description="消息角色: user/assistant/system"
-    )
-    content: str = Field(
-        ...,
-        description="消息内容"
-    )
-    created_at: datetime = Field(
-        default_factory=datetime.now,
-        description="创建时间"
-    )
-    metadata: Dict[str, Any] = Field(
-        default_factory=dict,
-        description="元数据"
-    )
+    id: str = Field(default_factory=lambda: str(uuid4()), description="消息 ID")
+    role: str = Field(..., description="消息角色: user/assistant/system")
+    content: str = Field(..., description="消息内容")
+    created_at: datetime = Field(default_factory=datetime.now, description="创建时间")
+    metadata: Dict[str, Any] = Field(default_factory=dict, description="元数据")
 
     def to_llm_format(self) -> Dict[str, str]:
         """转换为 LLM API 格式
@@ -81,15 +67,13 @@ class Message(BaseModel):
             大多数 LLM API 使用以下格式:
             {"role": "user", "content": "..."}
         """
-        return {
-            "role": self.role,
-            "content": self.content
-        }
+        return {"role": self.role, "content": self.content}
 
 
 # ============================================================
 # 会话模型 (Session Models)
 # ============================================================
+
 
 class Session(BaseModel):
     """会话模型
@@ -111,30 +95,12 @@ class Session(BaseModel):
         - messages 只能通过 add_message 添加
     """
 
-    id: str = Field(
-        default_factory=lambda: str(uuid4()),
-        description="会话 ID"
-    )
-    project_path: str = Field(
-        ...,
-        description="项目根目录"
-    )
-    agent_name: str = Field(
-        default="build",
-        description="代理名称"
-    )
-    messages: List[Message] = Field(
-        default_factory=list,
-        description="消息列表"
-    )
-    created_at: datetime = Field(
-        default_factory=datetime.now,
-        description="创建时间"
-    )
-    updated_at: datetime = Field(
-        default_factory=datetime.now,
-        description="更新时间"
-    )
+    id: str = Field(default_factory=lambda: str(uuid4()), description="会话 ID")
+    project_path: str = Field(..., description="项目根目录")
+    agent_name: str = Field(default="build", description="代理名称")
+    messages: List[Message] = Field(default_factory=list, description="消息列表")
+    created_at: datetime = Field(default_factory=datetime.now, description="创建时间")
+    updated_at: datetime = Field(default_factory=datetime.now, description="更新时间")
 
     def add_message(self, message: Message) -> None:
         """添加消息到会话
@@ -150,9 +116,7 @@ class Session(BaseModel):
         self.updated_at = datetime.now()
 
     def get_messages(
-        self,
-        role: Optional[str] = None,
-        limit: Optional[int] = None
+        self, role: Optional[str] = None, limit: Optional[int] = None
     ) -> List[Message]:
         """获取消息列表
 
@@ -208,6 +172,7 @@ class Session(BaseModel):
 # 会话管理器 (Session Manager)
 # ============================================================
 
+
 class SessionManager:
     """会话管理器
 
@@ -236,11 +201,7 @@ class SessionManager:
         """
         self._sessions: Dict[str, Session] = {}
 
-    def create_session(
-        self,
-        project_path: str,
-        agent_name: str = "build"
-    ) -> Session:
+    def create_session(self, project_path: str, agent_name: str = "build") -> Session:
         """创建新会话
 
         【工厂方法】创建并存储新会话
@@ -257,10 +218,7 @@ class SessionManager:
             >>> session = manager.create_session("/home/user/project", "build")
             >>> print(session.id)
         """
-        session = Session(
-            project_path=project_path,
-            agent_name=agent_name
-        )
+        session = Session(project_path=project_path, agent_name=agent_name)
         self._sessions[session.id] = session
         return session
 
@@ -286,10 +244,7 @@ class SessionManager:
         return self._sessions.get(session_id)
 
     def get_or_create_session(
-        self,
-        session_id: str,
-        project_path: str,
-        agent_name: str = "build"
+        self, session_id: str, project_path: str, agent_name: str = "build"
     ) -> Session:
         """获取或创建会话
 
@@ -317,11 +272,7 @@ class SessionManager:
             self._sessions[session_id] = session
         return session
 
-    def add_message(
-        self,
-        session_id: str,
-        message: Message
-    ) -> bool:
+    def add_message(self, session_id: str, message: Message) -> bool:
         """添加消息到会话
 
         【命令方法】修改会话状态
@@ -357,11 +308,7 @@ class SessionManager:
             >>> for session in sessions:
             ...     print(f"{session.id}: {session.project_path}")
         """
-        return sorted(
-            self._sessions.values(),
-            key=lambda s: s.created_at,
-            reverse=True
-        )
+        return sorted(self._sessions.values(), key=lambda s: s.created_at, reverse=True)
 
     def delete_session(self, session_id: str) -> bool:
         """删除会话
@@ -427,6 +374,7 @@ def get_session_manager() -> SessionManager:
 # 使用示例
 # ============================================================
 
+
 def example_usage():
     """会话管理使用示例"""
 
@@ -434,21 +382,12 @@ def example_usage():
     manager = get_session_manager()
 
     # 创建会话
-    session = manager.create_session(
-        project_path="/home/user/myproject",
-        agent_name="build"
-    )
+    session = manager.create_session(project_path="/home/user/myproject", agent_name="build")
     print(f"创建会话: {session.id}")
 
     # 添加消息
-    manager.add_message(
-        session.id,
-        Message(role="user", content="帮我写一个函数")
-    )
-    manager.add_message(
-        session.id,
-        Message(role="assistant", content="好的，我来帮你写")
-    )
+    manager.add_message(session.id, Message(role="user", content="帮我写一个函数"))
+    manager.add_message(session.id, Message(role="assistant", content="好的，我来帮你写"))
 
     # 获取会话
     session = manager.get_session(session.id)

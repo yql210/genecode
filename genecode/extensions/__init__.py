@@ -77,6 +77,7 @@ __all__ = [
     "PythonLSPClient",
 ]
 
+
 # 延迟导入实现
 def __getattr__(name: str):
     """延迟导入实现
@@ -92,6 +93,7 @@ def __getattr__(name: str):
             LSPClient,
             PythonLSPClient,
         )
+
         if name == "LSPManager":
             return LSPManager
         elif name == "get_lsp_manager":

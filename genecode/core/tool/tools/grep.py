@@ -32,6 +32,7 @@ from .. import Tool, ToolContext, ToolOutput, register_tool
 # 输入模型 (Input Model)
 # ============================================================
 
+
 class GrepInput(BaseModel):
     """Grep 工具的输入
 
@@ -46,27 +47,16 @@ class GrepInput(BaseModel):
         >>> input = GrepInput(pattern="class \\w+:", file_pattern="*.py")
     """
 
-    pattern: str = Field(
-        ...,
-        description="搜索模式，支持正则表达式"
-    )
-    path: str = Field(
-        default=".",
-        description="搜索路径，默认当前目录"
-    )
-    file_pattern: str = Field(
-        default="*",
-        description="文件通配符，如 *.py"
-    )
-    case_sensitive: bool = Field(
-        default=True,
-        description="是否区分大小写"
-    )
+    pattern: str = Field(..., description="搜索模式，支持正则表达式")
+    path: str = Field(default=".", description="搜索路径，默认当前目录")
+    file_pattern: str = Field(default="*", description="文件通配符，如 *.py")
+    case_sensitive: bool = Field(default=True, description="是否区分大小写")
 
 
 # ============================================================
 # 匹配结果模型 (Match Result)
 # ============================================================
+
 
 class GrepMatch(BaseModel):
     """单次匹配结果
@@ -87,6 +77,7 @@ class GrepMatch(BaseModel):
 # ============================================================
 # Grep 内容搜索工具 (Grep Tool)
 # ============================================================
+
 
 @register_tool
 class GrepTool(Tool):
@@ -118,11 +109,7 @@ class GrepTool(Tool):
     input_schema = GrepInput
     permission_required = True
 
-    async def execute(
-        self,
-        input: GrepInput,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: GrepInput, context: ToolContext) -> ToolOutput:
         """执行内容搜索
 
         【执行流程】
@@ -161,9 +148,7 @@ class GrepTool(Tool):
             # Step 1: 解析搜索路径
             search_path = Path(context.cwd) / input.path
             if not search_path.exists():
-                return ToolOutput.error_result(
-                    f"搜索路径不存在: {input.path}"
-                )
+                return ToolOutput.error_result(f"搜索路径不存在: {input.path}")
 
             # Step 2: 查找文件
             files = list(search_path.glob(input.file_pattern))
@@ -171,9 +156,7 @@ class GrepTool(Tool):
 
             if not files:
                 return ToolOutput.success_result(
-                    [],
-                    pattern=input.pattern,
-                    message="没有找到匹配的文件"
+                    [], pattern=input.pattern, message="没有找到匹配的文件"
                 )
 
             # Step 3: 编译正则表达式
@@ -181,9 +164,7 @@ class GrepTool(Tool):
             try:
                 regex = re.compile(input.pattern, flags)
             except re.error as e:
-                return ToolOutput.error_result(
-                    f"无效的正则表达式: {e}"
-                )
+                return ToolOutput.error_result(f"无效的正则表达式: {e}")
 
             # Step 4: 搜索文件内容
             for file_path in files:
@@ -194,32 +175,31 @@ class GrepTool(Tool):
                             if regex.search(line):
                                 # 找到匹配
                                 match = regex.search(line)
-                                matches.append(GrepMatch(
-                                    file=str(file_path),
-                                    line=line_num,
-                                    content=line,
-                                    match=match.group() if match else ""
-                                ))
+                                matches.append(
+                                    GrepMatch(
+                                        file=str(file_path),
+                                        line=line_num,
+                                        content=line,
+                                        match=match.group() if match else "",
+                                    )
+                                )
                 except (PermissionError, UnicodeDecodeError):
                     # 跳过无法读取的文件
                     continue
 
             # Step 5: 返回结果
             return ToolOutput.success_result(
-                [m.model_dump() for m in matches],
-                pattern=input.pattern,
-                count=len(matches)
+                [m.model_dump() for m in matches], pattern=input.pattern, count=len(matches)
             )
 
         except Exception as e:
-            return ToolOutput.error_result(
-                f"搜索失败: {str(e)}"
-            )
+            return ToolOutput.error_result(f"搜索失败: {str(e)}")
 
 
 # ============================================================
 # 使用示例
 # ============================================================
+
 
 async def example_usage():
     """使用示例"""
@@ -228,17 +208,11 @@ async def example_usage():
     context = ToolContext(
         cwd="/home/yuanql/code/jupyter/genecode",
         session_id="test-session",
-        project_path="/home/yuanql/code/jupyter/genecode"
+        project_path="/home/yuanql/code/jupyter/genecode",
     )
 
     # 搜索 TODO 注释
-    result = await tool.execute(
-        GrepInput(
-            pattern="TODO|FIXME",
-            file_pattern="*.py"
-        ),
-        context
-    )
+    result = await tool.execute(GrepInput(pattern="TODO|FIXME", file_pattern="*.py"), context)
 
     if result.success:
         matches = result.data

@@ -125,10 +125,7 @@ class SessionCompactor:
         self.llm_provider = llm_provider
 
     async def compact(
-        self,
-        session: "Session",
-        keep_recent: int = 50,
-        strategy: str = "message_count"
+        self, session: "Session", keep_recent: int = 50, strategy: str = "message_count"
     ) -> "Session":
         """压缩会话历史
 
@@ -183,10 +180,7 @@ class SessionCompactor:
         summary = await self._generate_summary(old_messages)
 
         # 创建摘要消息
-        summary_message = Message(
-            role="system",
-            content=f"[会话摘要] {summary}"
-        )
+        summary_message = Message(role="system", content=f"[会话摘要] {summary}")
 
         # 重建消息列表
         session.messages = [summary_message] + recent_messages
@@ -194,9 +188,7 @@ class SessionCompactor:
         return session
 
     def _split_messages(
-        self,
-        messages: List[Message],
-        strategy: str
+        self, messages: List[Message], strategy: str
     ) -> tuple[List[Message], List[Message]]:
         """根据策略分割消息
 
@@ -216,10 +208,7 @@ class SessionCompactor:
             # 默认行为
             return [], messages
 
-    async def _generate_summary(
-        self,
-        messages: List[Message]
-    ) -> str:
+    async def _generate_summary(self, messages: List[Message]) -> str:
         """生成消息摘要
 
         【技术点】摘要提示词
@@ -235,17 +224,11 @@ class SessionCompactor:
             >>> summary = await compactor._generate_summary(messages)
         """
         # 构造摘要提示词
-        summary_prompt = Message(
-            role="user",
-            content=self._build_summary_prompt(messages)
-        )
+        summary_prompt = Message(role="user", content=self._build_summary_prompt(messages))
 
         # 调用 LLM 生成摘要
         chunks = []
-        async for chunk in self.llm_provider.generate(
-            [summary_prompt],
-            []
-        ):
+        async for chunk in self.llm_provider.generate([summary_prompt], []):
             chunks.append(chunk.content)
 
         return "".join(chunks)
@@ -316,11 +299,7 @@ class SessionCompactor:
         # 取平均值 3 字符 = 1 token
         return total_chars // 3
 
-    def should_compact(
-        self,
-        session: "Session",
-        threshold: int = 10000
-    ) -> bool:
+    def should_compact(self, session: "Session", threshold: int = 10000) -> bool:
         """检查是否应该压缩会话
 
         Args:

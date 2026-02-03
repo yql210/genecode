@@ -117,6 +117,7 @@ def get_pty_manager():
         >>> manager = get_pty_manager()
     """
     from genecode.extensions.pty.manager import PTYManager
+
     return PTYManager.get_instance()
 
 
@@ -124,17 +125,21 @@ def __getattr__(name: str):
     """延迟导入实现"""
     if name in ("PTYManager", "get_pty_manager"):
         from genecode.extensions.pty.manager import PTYManager
+
         if name == "PTYManager":
             return PTYManager
         return lambda: PTYManager.get_instance()
     elif name == "PTYSession":
         from genecode.extensions.pty.session import PTYSession
+
         return PTYSession
     elif name == "PTYCommand":
         from genecode.extensions.pty.session import PTYCommand
+
         return PTYCommand
     elif name == "PTY_AVAILABLE":
         from genecode.extensions.pty.session import PTY_AVAILABLE
+
         return PTY_AVAILABLE
     else:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -39,10 +39,7 @@ class SessionAdvanced:
     """
 
     async def revert(
-        self,
-        session: Session,
-        message_id: str,
-        part_id: Optional[str] = None
+        self, session: Session, message_id: str, part_id: Optional[str] = None
     ) -> Session:
         """回滚会话到指定状态
 
@@ -80,7 +77,7 @@ class SessionAdvanced:
             raise ValueError(f"消息不存在: {message_id}")
 
         # 如果有 part_id，进行部分回滚
-        if part_id and hasattr(session.messages[message_index], 'parts'):
+        if part_id and hasattr(session.messages[message_index], "parts"):
             message = session.messages[message_index]
             part_index = None
             for i, part in enumerate(message.parts):
@@ -90,20 +87,17 @@ class SessionAdvanced:
 
             if part_index is not None:
                 # 只保留到指定部分
-                message.parts = message.parts[:part_index + 1]
+                message.parts = message.parts[: part_index + 1]
 
         # 删除目标之后的所有消息
-        session.messages = session.messages[:message_index + 1]
+        session.messages = session.messages[: message_index + 1]
 
         # 更新时间戳
         session.updated_at = Session._now()
 
         return session
 
-    async def fork(
-        self,
-        session: Session
-    ) -> Session:
+    async def fork(self, session: Session) -> Session:
         """分叉会话
 
         【执行流程】
@@ -139,7 +133,7 @@ class SessionAdvanced:
             project_path=session.project_path,
             agent_name=session.agent_name,
             messages=session.messages.copy(),  # 复制消息
-            parent_id=session.id
+            parent_id=session.id,
         )
 
         return child

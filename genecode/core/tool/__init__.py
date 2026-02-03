@@ -32,16 +32,17 @@ from enum import Enum
 # 类型变量 (Type Variables)
 # ============================================================
 
-T = TypeVar('T', bound=BaseModel)
+T = TypeVar("T", bound=BaseModel)
 """工具输入类型变量"""
 
-R = TypeVar('R')
+R = TypeVar("R")
 """工具输出类型变量"""
 
 
 # ============================================================
 # 工具上下文 (Tool Context)
 # ============================================================
+
 
 class ToolContext(BaseModel):
     """工具执行上下文
@@ -71,18 +72,9 @@ class ToolContext(BaseModel):
         ... )
     """
 
-    cwd: str = Field(
-        ...,
-        description="当前工作目录"
-    )
-    session_id: str = Field(
-        ...,
-        description="会话 ID"
-    )
-    project_path: str = Field(
-        ...,
-        description="项目路径"
-    )
+    cwd: str = Field(..., description="当前工作目录")
+    session_id: str = Field(..., description="会话 ID")
+    project_path: str = Field(..., description="项目路径")
 
     # 【技术点】中止信号
     # 使用 PrivateAttr 定义私有属性（Pydantic 2.x 要求）
@@ -158,6 +150,7 @@ class ToolContext(BaseModel):
 # 工具输出模型 (Tool Output)
 # ============================================================
 
+
 class ToolOutput(BaseModel):
     """工具执行结果
 
@@ -183,22 +176,10 @@ class ToolOutput(BaseModel):
         ...     print(output.data)
     """
 
-    success: bool = Field(
-        ...,
-        description="是否成功"
-    )
-    data: Any = Field(
-        default=None,
-        description="返回数据"
-    )
-    error: Optional[str] = Field(
-        default=None,
-        description="错误信息"
-    )
-    metadata: Dict[str, Any] = Field(
-        default_factory=dict,
-        description="元数据"
-    )
+    success: bool = Field(..., description="是否成功")
+    data: Any = Field(default=None, description="返回数据")
+    error: Optional[str] = Field(default=None, description="错误信息")
+    metadata: Dict[str, Any] = Field(default_factory=dict, description="元数据")
 
     @classmethod
     def success_result(cls, data: Any, **metadata) -> "ToolOutput":
@@ -241,6 +222,7 @@ class ToolOutput(BaseModel):
 # 工具基类 (Tool Base Class)
 # ============================================================
 
+
 class Tool(ABC):
     """工具抽象基类
 
@@ -274,11 +256,7 @@ class Tool(ABC):
     permission_required: bool = True
 
     @abstractmethod
-    async def execute(
-        self,
-        input: BaseModel,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: BaseModel, context: ToolContext) -> ToolOutput:
         """执行工具
 
         【核心方法】工具的主要执行逻辑
@@ -324,7 +302,7 @@ class Tool(ABC):
         return {
             "name": self.name,
             "description": self.description,
-            "inputSchema": self.input_schema.model_json_schema()
+            "inputSchema": self.input_schema.model_json_schema(),
         }
 
     def validate_input(self, data: Dict[str, Any]) -> BaseModel:
@@ -354,6 +332,7 @@ class Tool(ABC):
 # ============================================================
 # 工具注册表 (Tool Registry)
 # ============================================================
+
 
 class ToolRegistry:
     """工具注册表
@@ -469,6 +448,7 @@ def get_tool_registry() -> ToolRegistry:
 # 工具装饰器 (Tool Decorator)
 # ============================================================
 
+
 def register_tool(tool_class: Type[Tool]) -> Type[Tool]:
     """工具注册装饰器
 
@@ -495,6 +475,7 @@ def register_tool(tool_class: Type[Tool]) -> Type[Tool]:
 # ============================================================
 # 使用示例
 # ============================================================
+
 
 def example_usage():
     """工具系统使用示例"""

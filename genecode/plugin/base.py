@@ -77,6 +77,7 @@ if TYPE_CHECKING:
 # 插件基类 (Plugin Base Class)
 # ============================================================
 
+
 class Plugin(ABC):
     """插件基类
 
@@ -265,7 +266,7 @@ class Plugin(ABC):
     # 工具注册（子类可选覆盖）
     # ============================================================
 
-    def register_tools(self) -> Dict[str, 'Tool']:
+    def register_tools(self) -> Dict[str, "Tool"]:
         """注册工具
 
         【功能说明】
@@ -320,7 +321,7 @@ class Plugin(ABC):
     # 钩子注册（子类可选覆盖）
     # ============================================================
 
-    def register_hooks(self) -> Optional['PluginHooks']:
+    def register_hooks(self) -> Optional["PluginHooks"]:
         """注册钩子
 
         【功能说明】

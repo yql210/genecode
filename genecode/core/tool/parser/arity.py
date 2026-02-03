@@ -36,6 +36,7 @@ from typing import Dict, List
 # BashArity 类 (BashArity Class)
 # ============================================================
 
+
 class BashArity:
     """命令元数定义 - 识别命令需要多少个 token
 
@@ -63,121 +64,105 @@ class BashArity:
         # ========================================
         # 基础文件操作 (arity=1)
         # ========================================
-        "cat": 1,       # cat file.txt
-        "cd": 1,        # cd /path/to/dir
-        "chmod": 1,     # chmod 755 script.sh
-        "chown": 1,     # chown user:group file.txt
-        "cp": 1,        # cp source.txt dest.txt
-        "echo": 1,      # echo "hello world"
-        "grep": 1,      # grep pattern file.txt
-        "kill": 1,      # kill 1234
-        "killall": 1,   # killall process
-        "ln": 1,        # ln -s source target
-        "ls": 1,        # ls -la
-        "mkdir": 1,     # mkdir new-dir
-        "mv": 1,        # mv old.txt new.txt
-        "ps": 1,        # ps aux
-        "pwd": 1,       # pwd
-        "rm": 1,        # rm file.txt
-        "rmdir": 1,     # rmdir empty-dir
-        "sleep": 1,     # sleep 5
-        "tail": 1,      # tail -f log.txt
-        "touch": 1,     # touch file.txt
-
+        "cat": 1,  # cat file.txt
+        "cd": 1,  # cd /path/to/dir
+        "chmod": 1,  # chmod 755 script.sh
+        "chown": 1,  # chown user:group file.txt
+        "cp": 1,  # cp source.txt dest.txt
+        "echo": 1,  # echo "hello world"
+        "grep": 1,  # grep pattern file.txt
+        "kill": 1,  # kill 1234
+        "killall": 1,  # killall process
+        "ln": 1,  # ln -s source target
+        "ls": 1,  # ls -la
+        "mkdir": 1,  # mkdir new-dir
+        "mv": 1,  # mv old.txt new.txt
+        "ps": 1,  # ps aux
+        "pwd": 1,  # pwd
+        "rm": 1,  # rm file.txt
+        "rmdir": 1,  # rmdir empty-dir
+        "sleep": 1,  # sleep 5
+        "tail": 1,  # tail -f log.txt
+        "touch": 1,  # touch file.txt
         # ========================================
         # Git 命令
         # ========================================
-        "git": 2,                    # git checkout main (需要 2 个)
-        "git config": 3,             # git config user.name (需要 3 个)
-        "git remote": 3,             # git remote add origin
-        "git stash": 3,              # git stash pop
-
+        "git": 2,  # git checkout main (需要 2 个)
+        "git config": 3,  # git config user.name (需要 3 个)
+        "git remote": 3,  # git remote add origin
+        "git stash": 3,  # git stash pop
         # ========================================
         # 包管理器
         # ========================================
         # Bun
-        "bun": 2,          # bun install
-        "bun run": 3,      # bun run dev
-        "bun x": 3,        # bun x vite
-
+        "bun": 2,  # bun install
+        "bun run": 3,  # bun run dev
+        "bun x": 3,  # bun x vite
         # Cargo (Rust)
-        "cargo": 2,           # cargo build
-        "cargo add": 3,       # cargo add tokio
-        "cargo run": 3,       # cargo run main
-
+        "cargo": 2,  # cargo build
+        "cargo add": 3,  # cargo add tokio
+        "cargo run": 3,  # cargo run main
         # NPM
-        "npm": 2,          # npm install
-        "npm exec": 3,     # npm exec vite
-        "npm init": 3,     # npm init vue
-        "npm run": 3,      # npm run dev
-        "npm view": 3,     # npm view react version
-
+        "npm": 2,  # npm install
+        "npm exec": 3,  # npm exec vite
+        "npm init": 3,  # npm init vue
+        "npm run": 3,  # npm run dev
+        "npm view": 3,  # npm view react version
         # PNPM
-        "pnpm": 2,            # pnpm install
-        "pnpm dlx": 3,        # pnpm dlx create-next-app
-        "pnpm exec": 3,       # pnpm exec vite
-        "pnpm run": 3,        # pnpm run dev
-
+        "pnpm": 2,  # pnpm install
+        "pnpm dlx": 3,  # pnpm dlx create-next-app
+        "pnpm exec": 3,  # pnpm exec vite
+        "pnpm run": 3,  # pnpm run dev
         # Yarn
-        "yarn": 2,            # yarn add react
-        "yarn dlx": 3,        # yarn dlx create-react-app
-        "yarn run": 3,        # yarn run dev
-
+        "yarn": 2,  # yarn add react
+        "yarn dlx": 3,  # yarn dlx create-react-app
+        "yarn run": 3,  # yarn run dev
         # Pip (Python)
-        "pip": 2,           # pip install numpy
-        "pipenv": 2,        # pipenv install flask
-        "poetry": 2,        # poetry add requests
-
+        "pip": 2,  # pip install numpy
+        "pipenv": 2,  # pipenv install flask
+        "poetry": 2,  # poetry add requests
         # ========================================
         # 构建工具
         # ========================================
-        "make": 2,        # make build
-        "cmake": 2,       # cmake build
-        "bazel": 2,       # bazel build
-
+        "make": 2,  # make build
+        "cmake": 2,  # cmake build
+        "bazel": 2,  # bazel build
         # Go
-        "go": 2,          # go build
-
+        "go": 2,  # go build
         # Gradle
-        "gradle": 2,      # gradle build
-
+        "gradle": 2,  # gradle build
         # Maven
-        "mvn": 2,         # mvn compile
-
+        "mvn": 2,  # mvn compile
         # ========================================
         # Docker & 容器
         # ========================================
-        "docker": 2,                 # docker run nginx
-        "docker compose": 3,         # docker compose up
-        "docker container": 3,       # docker container ls
-        "docker image": 3,           # docker image prune
-        "docker network": 3,         # docker network inspect
-        "docker volume": 3,          # docker volume ls
-
+        "docker": 2,  # docker run nginx
+        "docker compose": 3,  # docker compose up
+        "docker container": 3,  # docker container ls
+        "docker image": 3,  # docker image prune
+        "docker network": 3,  # docker network inspect
+        "docker volume": 3,  # docker volume ls
         # Podman
-        "podman": 2,               # podman run alpine
-        "podman container": 3,     # podman container ls
-        "podman image": 3,         # podman image prune
-
+        "podman": 2,  # podman run alpine
+        "podman container": 3,  # podman container ls
+        "podman image": 3,  # podman image prune
         # Kubernetes
-        "kubectl": 2,                 # kubectl get pods
-        "kubectl kustomize": 3,       # kubectl kustomize overlays/dev
-        "kubectl rollout": 3,         # kubectl rollout restart deploy/api
-
+        "kubectl": 2,  # kubectl get pods
+        "kubectl kustomize": 3,  # kubectl kustomize overlays/dev
+        "kubectl rollout": 3,  # kubectl rollout restart deploy/api
         # ========================================
         # 云服务 CLI
         # ========================================
-        "aws": 3,         # aws s3 ls
-        "az": 3,          # az storage blob list
-        "gcloud": 3,      # gcloud compute instances list
-
+        "aws": 3,  # aws s3 ls
+        "az": 3,  # az storage blob list
+        "gcloud": 3,  # gcloud compute instances list
         # ========================================
         # 其他工具
         # ========================================
-        "python": 2,      # python -m venv env
-        "node": 2,        # node script.js
-        "deno": 2,        # deno run server.ts
-        "deno task": 3,   # deno task dev
+        "python": 2,  # python -m venv env
+        "node": 2,  # node script.js
+        "deno": 2,  # deno run server.ts
+        "deno task": 3,  # deno task dev
     }
 
     @classmethod
@@ -229,7 +214,7 @@ class BashArity:
                 arity = cls.ARITY[prefix]
                 # Step 2: 取前 arity 个 token，最后一个变 *
                 # 【边界处理】如果 token 数量 < arity，取所有 token
-                result_tokens = tokens[:min(arity, len(tokens))]
+                result_tokens = tokens[: min(arity, len(tokens))]
                 return " ".join(result_tokens) + " *"
 
         # Step 3: 没找到匹配，使用默认策略
@@ -294,6 +279,7 @@ class BashArity:
 # ============================================================
 # 使用示例
 # ============================================================
+
 
 def example_usage():
     """使用示例

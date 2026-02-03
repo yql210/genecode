@@ -46,6 +46,7 @@ logger = logging.getLogger(__name__)
 # 任务模型 (Task Model)
 # ============================================================
 
+
 class Task(BaseModel):
     """任务模型
 
@@ -75,46 +76,18 @@ class Task(BaseModel):
         - 完成任务会解除对其他任务的阻塞
     """
 
-    id: str = Field(
-        default_factory=lambda: str(uuid4()),
-        description="任务 ID"
-    )
-    subject: str = Field(
-        ...,
-        description="任务标题"
-    )
-    description: str = Field(
-        ...,
-        description="详细描述"
-    )
-    active_form: str = Field(
-        ...,
-        description="进行中状态文本"
-    )
+    id: str = Field(default_factory=lambda: str(uuid4()), description="任务 ID")
+    subject: str = Field(..., description="任务标题")
+    description: str = Field(..., description="详细描述")
+    active_form: str = Field(..., description="进行中状态文本")
     status: Literal["pending", "in_progress", "completed", "deleted"] = Field(
-        default="pending",
-        description="任务状态"
+        default="pending", description="任务状态"
     )
-    owner: Optional[str] = Field(
-        default=None,
-        description="任务所有者"
-    )
-    blocks: List[str] = Field(
-        default_factory=list,
-        description="阻塞的任务 ID 列表"
-    )
-    blocked_by: List[str] = Field(
-        default_factory=list,
-        description="被阻塞的任务 ID 列表"
-    )
-    created_at: datetime = Field(
-        default_factory=datetime.now,
-        description="创建时间"
-    )
-    updated_at: datetime = Field(
-        default_factory=datetime.now,
-        description="更新时间"
-    )
+    owner: Optional[str] = Field(default=None, description="任务所有者")
+    blocks: List[str] = Field(default_factory=list, description="阻塞的任务 ID 列表")
+    blocked_by: List[str] = Field(default_factory=list, description="被阻塞的任务 ID 列表")
+    created_at: datetime = Field(default_factory=datetime.now, description="创建时间")
+    updated_at: datetime = Field(default_factory=datetime.now, description="更新时间")
 
     def can_execute(self) -> bool:
         """检查任务是否可以执行
@@ -152,6 +125,7 @@ class Task(BaseModel):
 # ============================================================
 # 任务管理器 (TodoManager)
 # ============================================================
+
 
 class TodoManager:
     """任务管理器
@@ -197,7 +171,7 @@ class TodoManager:
         description: str,
         active_form: str,
         blocks: Optional[List[str]] = None,
-        blocked_by: Optional[List[str]] = None
+        blocked_by: Optional[List[str]] = None,
     ) -> Task:
         """创建任务
 
@@ -222,7 +196,7 @@ class TodoManager:
             description=description,
             active_form=active_form,
             blocks=blocks or [],
-            blocked_by=blocked_by or []
+            blocked_by=blocked_by or [],
         )
 
         # 添加到会话任务列表
@@ -236,10 +210,7 @@ class TodoManager:
                 if blocker and task.id not in blocker.blocks:
                     blocker.blocks.append(task.id)
 
-        logger.info(
-            f"创建任务: {task.id} - {subject} "
-            f"(会话: {session_id})"
-        )
+        logger.info(f"创建任务: {task.id} - {subject} " f"(会话: {session_id})")
 
         return task
 
@@ -262,7 +233,7 @@ class TodoManager:
     def list_tasks(
         self,
         session_id: str,
-        status: Optional[Literal["pending", "in_progress", "completed"]] = None
+        status: Optional[Literal["pending", "in_progress", "completed"]] = None,
     ) -> List[Task]:
         """列出任务
 
@@ -291,7 +262,7 @@ class TodoManager:
         session_id: str,
         task_id: str,
         status: Optional[Literal["in_progress", "completed", "deleted"]] = None,
-        owner: Optional[str] = None
+        owner: Optional[str] = None,
     ) -> Optional[Task]:
         """更新任务
 
@@ -411,8 +382,10 @@ def get_todo_manager() -> TodoManager:
 # Todo 工具 (Todo Tools)
 # ============================================================
 
+
 class TaskCreateInput(BaseModel):
     """创建任务输入"""
+
     subject: str = Field(..., description="任务标题")
     description: str = Field(..., description="详细描述")
     active_form: str = Field(..., description="进行中状态文本")
@@ -422,6 +395,7 @@ class TaskCreateInput(BaseModel):
 
 class TaskUpdateInput(BaseModel):
     """更新任务输入"""
+
     task_id: str = Field(..., description="任务 ID")
     status: Optional[Literal["in_progress", "completed", "deleted"]] = Field(
         default=None, description="新状态"
@@ -431,11 +405,13 @@ class TaskUpdateInput(BaseModel):
 
 class TaskGetInput(BaseModel):
     """获取任务输入"""
+
     task_id: str = Field(..., description="任务 ID")
 
 
 class TaskListInput(BaseModel):
     """列出任务输入"""
+
     status: Optional[Literal["pending", "in_progress", "completed"]] = Field(
         default=None, description="过滤状态"
     )
@@ -463,11 +439,7 @@ class TaskCreateTool(Tool):
     input_schema = TaskCreateInput
     permission_required = False
 
-    async def execute(
-        self,
-        input: TaskCreateInput,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: TaskCreateInput, context: ToolContext) -> ToolOutput:
         """执行创建任务"""
         manager = get_todo_manager()
 
@@ -477,14 +449,10 @@ class TaskCreateTool(Tool):
             input.description,
             input.active_form,
             input.blocks,
-            input.blocked_by
+            input.blocked_by,
         )
 
-        return ToolOutput(
-            success=True,
-            data=f"任务已创建: {task.id} - {task.subject}",
-            error=None
-        )
+        return ToolOutput(success=True, data=f"任务已创建: {task.id} - {task.subject}", error=None)
 
 
 @register_tool
@@ -496,22 +464,14 @@ class TaskGetTool(Tool):
     input_schema = TaskGetInput
     permission_required = False
 
-    async def execute(
-        self,
-        input: TaskGetInput,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: TaskGetInput, context: ToolContext) -> ToolOutput:
         """执行获取任务"""
         manager = get_todo_manager()
 
         task = manager.get_task(context.session_id, input.task_id)
 
         if not task:
-            return ToolOutput(
-                success=False,
-                data=None,
-                error=f"任务不存在: {input.task_id}"
-            )
+            return ToolOutput(success=False, data=None, error=f"任务不存在: {input.task_id}")
 
         # 格式化任务信息
         info = f"""任务信息:
@@ -527,11 +487,7 @@ ID: {task.id}
 {task.description}
 """
 
-        return ToolOutput(
-            success=True,
-            data=info,
-            error=None
-        )
+        return ToolOutput(success=True, data=info, error=None)
 
 
 @register_tool
@@ -543,44 +499,32 @@ class TaskListTool(Tool):
     input_schema = TaskListInput
     permission_required = False
 
-    async def execute(
-        self,
-        input: TaskListInput,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: TaskListInput, context: ToolContext) -> ToolOutput:
         """执行列出任务"""
         manager = get_todo_manager()
 
         tasks = manager.list_tasks(context.session_id, input.status)
 
         if not tasks:
-            return ToolOutput(
-                success=True,
-                data="没有找到任务",
-                error=None
-            )
+            return ToolOutput(success=True, data="没有找到任务", error=None)
 
         # 格式化任务列表
         lines = [f"任务列表 (共 {len(tasks)} 个):", ""]
         for task in tasks:
-            status_icon = {
-                "pending": "⏳",
-                "in_progress": "🔄",
-                "completed": "✅"
-            }.get(task.status, "❓")
+            status_icon = {"pending": "⏳", "in_progress": "🔄", "completed": "✅"}.get(
+                task.status, "❓"
+            )
 
             owner_info = f" ({task.owner})" if task.owner else ""
             blocked_info = ""
             if task.blocked_by:
                 blocked_info = f" [被阻塞: {len(task.blocked_by)}]"
 
-            lines.append(f"{status_icon} {task.id[:8]}... - {task.subject}{owner_info}{blocked_info}")
+            lines.append(
+                f"{status_icon} {task.id[:8]}... - {task.subject}{owner_info}{blocked_info}"
+            )
 
-        return ToolOutput(
-            success=True,
-            data="\n".join(lines),
-            error=None
-        )
+        return ToolOutput(success=True, data="\n".join(lines), error=None)
 
 
 @register_tool
@@ -592,46 +536,30 @@ class TaskUpdateTool(Tool):
     input_schema = TaskUpdateInput
     permission_required = False
 
-    async def execute(
-        self,
-        input: TaskUpdateInput,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: TaskUpdateInput, context: ToolContext) -> ToolOutput:
         """执行更新任务"""
         manager = get_todo_manager()
 
         try:
             task = await manager.update(
-                context.session_id,
-                input.task_id,
-                input.status,
-                input.owner
+                context.session_id, input.task_id, input.status, input.owner
             )
 
             if not task:
-                return ToolOutput(
-                    success=False,
-                    data=None,
-                    error=f"任务不存在: {input.task_id}"
-                )
+                return ToolOutput(success=False, data=None, error=f"任务不存在: {input.task_id}")
 
             return ToolOutput(
-                success=True,
-                data=f"任务已更新: {task.id} - 状态: {task.status}",
-                error=None
+                success=True, data=f"任务已更新: {task.id} - 状态: {task.status}", error=None
             )
 
         except ValueError as e:
-            return ToolOutput(
-                success=False,
-                data=None,
-                error=str(e)
-            )
+            return ToolOutput(success=False, data=None, error=str(e))
 
 
 # ============================================================
 # Todo 工具别名 (Todo Tool Aliases)
 # ============================================================
+
 
 @register_tool
 class TodoWriteTool(Tool):
@@ -652,11 +580,7 @@ class TodoWriteTool(Tool):
     input_schema = TaskCreateInput
     permission_required = False
 
-    async def execute(
-        self,
-        input: TaskCreateInput,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: TaskCreateInput, context: ToolContext) -> ToolOutput:
         """执行创建任务"""
         manager = get_todo_manager()
 
@@ -666,14 +590,10 @@ class TodoWriteTool(Tool):
             input.description,
             input.active_form,
             input.blocks,
-            input.blocked_by
+            input.blocked_by,
         )
 
-        return ToolOutput(
-            success=True,
-            data=f"任务已创建: {task.id} - {task.subject}",
-            error=None
-        )
+        return ToolOutput(success=True, data=f"任务已创建: {task.id} - {task.subject}", error=None)
 
 
 @register_tool
@@ -695,22 +615,14 @@ class TodoReadTool(Tool):
     input_schema = TaskGetInput
     permission_required = False
 
-    async def execute(
-        self,
-        input: TaskGetInput,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: TaskGetInput, context: ToolContext) -> ToolOutput:
         """执行获取任务"""
         manager = get_todo_manager()
 
         task = manager.get_task(context.session_id, input.task_id)
 
         if not task:
-            return ToolOutput(
-                success=False,
-                data=None,
-                error=f"任务不存在: {input.task_id}"
-            )
+            return ToolOutput(success=False, data=None, error=f"任务不存在: {input.task_id}")
 
         # 格式化任务信息
         info = f"""任务信息:
@@ -726,8 +638,4 @@ ID: {task.id}
 {task.description}
 """
 
-        return ToolOutput(
-            success=True,
-            data=info,
-            error=None
-        )
+        return ToolOutput(success=True, data=info, error=None)

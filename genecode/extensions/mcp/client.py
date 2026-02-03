@@ -198,14 +198,9 @@ class MCPClient:
             "method": "initialize",
             "params": {
                 "protocolVersion": "2024-11-05",
-                "capabilities": {
-                    "tools": {}
-                },
-                "clientInfo": {
-                    "name": "genecode",
-                    "version": "0.1.0"
-                }
-            }
+                "capabilities": {"tools": {}},
+                "clientInfo": {"name": "genecode", "version": "0.1.0"},
+            },
         }
 
         await self.transport.send(init_request)
@@ -216,8 +211,7 @@ class MCPClient:
         if response.get("error"):
             error = response["error"]
             raise MCPError(
-                f"MCP 初始化失败: {error.get('message', 'Unknown error')}",
-                code=error.get("code")
+                f"MCP 初始化失败: {error.get('message', 'Unknown error')}", code=error.get("code")
             )
 
         self.initialized = True
@@ -245,12 +239,7 @@ class MCPClient:
         if not self.initialized:
             raise RuntimeError("MCP 客户端未初始化")
 
-        request = {
-            "jsonrpc": "2.0",
-            "id": self._next_id(),
-            "method": "tools/list",
-            "params": {}
-        }
+        request = {"jsonrpc": "2.0", "id": self._next_id(), "method": "tools/list", "params": {}}
 
         await self.transport.send(request)
         response = await self._wait_for_response()
@@ -262,11 +251,7 @@ class MCPClient:
         self.tools = {tool["name"]: tool for tool in tools}
         return tools
 
-    async def call_tool(
-        self,
-        name: str,
-        arguments: Dict[str, Any]
-    ) -> Any:
+    async def call_tool(self, name: str, arguments: Dict[str, Any]) -> Any:
         """调用工具
 
         【执行流程】
@@ -311,10 +296,7 @@ class MCPClient:
             "jsonrpc": "2.0",
             "id": self._next_id(),
             "method": "tools/call",
-            "params": {
-                "name": name,
-                "arguments": arguments
-            }
+            "params": {"name": name, "arguments": arguments},
         }
 
         await self.transport.send(request)
@@ -323,8 +305,7 @@ class MCPClient:
         if response.get("error"):
             error = response["error"]
             raise MCPError(
-                f"工具调用失败: {error.get('message', 'Unknown error')}",
-                code=error.get("code")
+                f"工具调用失败: {error.get('message', 'Unknown error')}", code=error.get("code")
             )
 
         return response.get("result")
@@ -415,10 +396,8 @@ class MCPError(Exception):
 # 工厂函数 (Factory Functions)
 # ============================================================
 
-def create_client(
-    name: str,
-    config: Dict[str, Any]
-) -> MCPClient:
+
+def create_client(name: str, config: Dict[str, Any]) -> MCPClient:
     """创建 MCP 客户端
 
     【工厂模式】

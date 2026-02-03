@@ -24,21 +24,18 @@ from typing import Callable, TypeVar, Any, Optional
 from dataclasses import dataclass, field
 
 # 导入异常类
-from genecode.core.exceptions import (
-    LLMTimeoutError,
-    LLMRateLimitError,
-    LLMError
-)
+from genecode.core.exceptions import LLMTimeoutError, LLMRateLimitError, LLMError
 
 
 logger = logging.getLogger(__name__)
 
-T = TypeVar('T')
+T = TypeVar("T")
 
 
 # ============================================================
 # 重试配置
 # ============================================================
+
 
 @dataclass
 class RetryConfig:
@@ -63,29 +60,19 @@ class RetryConfig:
 DEFAULT_CONFIG = RetryConfig()
 
 # 激进配置（更多重试）
-AGGRESSIVE_CONFIG = RetryConfig(
-    max_attempts=5,
-    min_wait=0.5,
-    max_wait=120.0
-)
+AGGRESSIVE_CONFIG = RetryConfig(max_attempts=5, min_wait=0.5, max_wait=120.0)
 
 # 保守配置（更少重试）
-CONSERVATIVE_CONFIG = RetryConfig(
-    max_attempts=2,
-    min_wait=2.0,
-    max_wait=30.0
-)
+CONSERVATIVE_CONFIG = RetryConfig(max_attempts=2, min_wait=2.0, max_wait=30.0)
 
 
 # ============================================================
 # 重试函数
 # ============================================================
 
+
 async def call_with_retry(
-    func: Callable[..., T],
-    *args: Any,
-    config: RetryConfig = DEFAULT_CONFIG,
-    **kwargs: Any
+    func: Callable[..., T], *args: Any, config: RetryConfig = DEFAULT_CONFIG, **kwargs: Any
 ) -> T:
     """带重试的函数调用
 
@@ -130,20 +117,18 @@ async def call_with_retry(
             last_exception = e
 
             if attempt >= config.max_attempts:
-                logger.error(
-                    f"LLM 调用失败，已达最大重试次数 {config.max_attempts}: {str(e)}"
-                )
+                logger.error(f"LLM 调用失败，已达最大重试次数 {config.max_attempts}: {str(e)}")
                 raise
 
             # 计算等待时间（指数退避）
             wait_time = min(
-                config.min_wait * (config.exponential_base ** (attempt - 1)),
-                config.max_wait
+                config.min_wait * (config.exponential_base ** (attempt - 1)), config.max_wait
             )
 
             # 添加随机抖动
             if config.jitter:
                 import random
+
                 wait_time = wait_time * (0.8 + random.random() * 0.4)
 
             logger.warning(
@@ -168,9 +153,8 @@ async def call_with_retry(
 # 重试装饰器
 # ============================================================
 
-def with_retry(
-    config: RetryConfig = DEFAULT_CONFIG
-):
+
+def with_retry(config: RetryConfig = DEFAULT_CONFIG):
     """LLM 调用重试装饰器
 
     Args:
@@ -184,12 +168,7 @@ def with_retry(
 
     def decorator(func: Callable[..., T]) -> Callable[..., T]:
         async def wrapper(*args: Any, **kwargs: Any) -> T:
-            return await call_with_retry(
-                func,
-                *args,
-                config=config,
-                **kwargs
-            )
+            return await call_with_retry(func, *args, config=config, **kwargs)
 
         return wrapper
 

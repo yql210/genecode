@@ -31,6 +31,7 @@ from .. import Tool, ToolContext, ToolOutput, register_tool
 # 输入模型 (Input Model)
 # ============================================================
 
+
 class ReadInput(BaseModel):
     """读取文件工具的输入
 
@@ -48,19 +49,14 @@ class ReadInput(BaseModel):
         >>> input = ReadInput(file_path="/etc/hosts")
     """
 
-    file_path: str = Field(
-        ...,
-        description="要读取的文件路径"
-    )
-    encoding: str = Field(
-        default="utf-8",
-        description="文件编码"
-    )
+    file_path: str = Field(..., description="要读取的文件路径")
+    encoding: str = Field(default="utf-8", description="文件编码")
 
 
 # ============================================================
 # 读取文件工具 (Read File Tool)
 # ============================================================
+
 
 @register_tool
 class ReadTool(Tool):
@@ -99,11 +95,7 @@ class ReadTool(Tool):
     input_schema = ReadInput
     permission_required = True
 
-    async def execute(
-        self,
-        input: ReadInput,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: ReadInput, context: ToolContext) -> ToolOutput:
         """执行文件读取
 
         【执行流程】
@@ -138,9 +130,7 @@ class ReadTool(Tool):
 
             # Step 2: 检查文件是否存在
             if not Path(file_path).exists():
-                return ToolOutput.error_result(
-                    f"文件不存在: {input.file_path}"
-                )
+                return ToolOutput.error_result(f"文件不存在: {input.file_path}")
 
             # Step 3: 读取文件内容
             # 【技术点】异步文件读取
@@ -150,24 +140,14 @@ class ReadTool(Tool):
                 content = f.read()
 
             # Step 4: 返回结果
-            return ToolOutput.success_result(
-                content,
-                file_path=file_path,
-                size=len(content)
-            )
+            return ToolOutput.success_result(content, file_path=file_path, size=len(content))
 
         except PermissionError:
-            return ToolOutput.error_result(
-                f"权限不足: {input.file_path}"
-            )
+            return ToolOutput.error_result(f"权限不足: {input.file_path}")
         except UnicodeDecodeError:
-            return ToolOutput.error_result(
-                f"编码错误，无法使用 {input.encoding} 解码文件"
-            )
+            return ToolOutput.error_result(f"编码错误，无法使用 {input.encoding} 解码文件")
         except Exception as e:
-            return ToolOutput.error_result(
-                f"读取文件失败: {str(e)}"
-            )
+            return ToolOutput.error_result(f"读取文件失败: {str(e)}")
 
     def _resolve_path(self, file_path: str, cwd: str) -> str:
         """解析文件路径
@@ -201,21 +181,17 @@ class ReadTool(Tool):
 # 使用示例
 # ============================================================
 
+
 async def example_usage():
     """使用示例"""
 
     tool = ReadTool()
     context = ToolContext(
-        cwd="/home/user/project",
-        session_id="test-session",
-        project_path="/home/user/project"
+        cwd="/home/user/project", session_id="test-session", project_path="/home/user/project"
     )
 
     # 读取文件
-    result = await tool.execute(
-        ReadInput(file_path="README.md"),
-        context
-    )
+    result = await tool.execute(ReadInput(file_path="README.md"), context)
 
     if result.success:
         print(f"文件内容: {result.data}")
@@ -225,4 +201,5 @@ async def example_usage():
 
 if __name__ == "__main__":
     import asyncio
+
     asyncio.run(example_usage())

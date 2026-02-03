@@ -34,6 +34,7 @@ from pydantic_settings import BaseSettings
 # 配置模型 (Configuration Models)
 # ============================================================
 
+
 class ProviderConfig(BaseModel):
     """LLM 提供商配置
 
@@ -50,19 +51,9 @@ class ProviderConfig(BaseModel):
         - timeout: 必须为正数
     """
 
-    api_key: str = Field(
-        ...,
-        description="API 密钥，支持 ${ENV_VAR} 格式"
-    )
-    base_url: Optional[str] = Field(
-        default=None,
-        description="API 基础 URL"
-    )
-    timeout: int = Field(
-        default=60,
-        gt=0,
-        description="请求超时时间（秒）"
-    )
+    api_key: str = Field(..., description="API 密钥，支持 ${ENV_VAR} 格式")
+    base_url: Optional[str] = Field(default=None, description="API 基础 URL")
+    timeout: int = Field(default=60, gt=0, description="请求超时时间（秒）")
 
 
 class PermissionAction(BaseModel):
@@ -78,14 +69,8 @@ class PermissionAction(BaseModel):
         - "ask": 请求用户批准
     """
 
-    action: str = Field(
-        ...,
-        description="权限操作: allow/deny/ask"
-    )
-    patterns: Dict[str, str] = Field(
-        default_factory=dict,
-        description="模式到操作的映射"
-    )
+    action: str = Field(..., description="权限操作: allow/deny/ask")
+    patterns: Dict[str, str] = Field(default_factory=dict, description="模式到操作的映射")
 
 
 class AgentConfig(BaseModel):
@@ -99,30 +84,11 @@ class AgentConfig(BaseModel):
         prompt: 自定义系统提示词
     """
 
-    model: Optional[str] = Field(
-        default=None,
-        description="模型名称，覆盖默认设置"
-    )
-    temperature: Optional[float] = Field(
-        default=None,
-        ge=0,
-        le=1,
-        description="温度参数"
-    )
-    top_p: Optional[float] = Field(
-        default=None,
-        ge=0,
-        le=1,
-        description="Top-p 采样参数"
-    )
-    permission: Dict[str, Any] = Field(
-        default_factory=dict,
-        description="权限规则覆盖"
-    )
-    prompt: Optional[str] = Field(
-        default=None,
-        description="自定义系统提示词"
-    )
+    model: Optional[str] = Field(default=None, description="模型名称，覆盖默认设置")
+    temperature: Optional[float] = Field(default=None, ge=0, le=1, description="温度参数")
+    top_p: Optional[float] = Field(default=None, ge=0, le=1, description="Top-p 采样参数")
+    permission: Dict[str, Any] = Field(default_factory=dict, description="权限规则覆盖")
+    prompt: Optional[str] = Field(default=None, description="自定义系统提示词")
 
 
 class Config(BaseModel):
@@ -144,39 +110,23 @@ class Config(BaseModel):
         4. 默认值
     """
 
-    model: str = Field(
-        default="anthropic/claude-sonnet-4",
-        description="默认模型名称"
-    )
-    default_agent: str = Field(
-        default="build",
-        description="默认代理名称"
-    )
-    provider: Dict[str, ProviderConfig] = Field(
-        default_factory=dict,
-        description="LLM 提供商配置"
-    )
+    model: str = Field(default="anthropic/claude-sonnet-4", description="默认模型名称")
+    default_agent: str = Field(default="build", description="默认代理名称")
+    provider: Dict[str, ProviderConfig] = Field(default_factory=dict, description="LLM 提供商配置")
     permission: Dict[str, Any] = Field(
         default_factory=lambda: {
             "bash": "ask",
-            "write": {
-                "patterns": {
-                    "*.env": "ask",
-                    "*": "allow"
-                }
-            }
+            "write": {"patterns": {"*.env": "ask", "*": "allow"}},
         },
-        description="全局权限配置"
+        description="全局权限配置",
     )
-    agent: Dict[str, AgentConfig] = Field(
-        default_factory=dict,
-        description="各代理配置"
-    )
+    agent: Dict[str, AgentConfig] = Field(default_factory=dict, description="各代理配置")
 
 
 # ============================================================
 # 配置加载器 (Configuration Loader)
 # ============================================================
+
 
 class ConfigLoader:
     """配置加载器
@@ -263,6 +213,7 @@ class ConfigLoader:
         """
         try:
             import yaml
+
             with open(path, "r", encoding="utf-8") as f:
                 data = yaml.safe_load(f)
 
@@ -288,6 +239,7 @@ class ConfigLoader:
             >>> 新配置: {"a": {"y": 3, "z": 4}}
             >>> 结果: {"a": {"x": 1, "y": 3, "z": 4}}
         """
+
         def deep_merge(base: Dict, update: Dict) -> Dict:
             """深度递归合并"""
             result = base.copy()
@@ -334,6 +286,7 @@ class ConfigLoader:
             环境变量: ANTHROPIC_API_KEY=sk-ant-xxx
             结果: api_key: "sk-ant-xxx"
         """
+
         def expand_value(value: Any) -> Any:
             """递归展开值中的环境变量"""
             if isinstance(value, str):
@@ -393,6 +346,7 @@ def get_config(reload: bool = False) -> Config:
 # ============================================================
 # 使用示例
 # ============================================================
+
 
 def example_usage():
     """配置系统使用示例"""

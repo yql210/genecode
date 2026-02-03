@@ -90,6 +90,7 @@ from typing import Any, AsyncIterator, Dict, Optional
 # MCP 传输层抽象 (MCP Transport Abstract)
 # ============================================================
 
+
 class MCPTransport(ABC):
     """MCP 传输层抽象基类
 
@@ -165,6 +166,7 @@ class MCPTransport(ABC):
 # ============================================================
 # Stdio 传输层 (Stdio Transport)
 # ============================================================
+
 
 class StdioTransport(MCPTransport):
     """stdio 传输层
@@ -242,7 +244,7 @@ class StdioTransport(MCPTransport):
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            env=self.env
+            env=self.env,
         )
 
         if self.process.stdin is None or self.process.stdout is None:
@@ -278,10 +280,10 @@ class StdioTransport(MCPTransport):
 
         # 序列化消息
         json_str = json.dumps(message, ensure_ascii=False)
-        json_bytes = json_str.encode('utf-8')
+        json_bytes = json_str.encode("utf-8")
 
         # 构造消息
-        full_message = f"Content-Length: {len(json_bytes)}\r\n\r\n".encode('utf-8') + json_bytes
+        full_message = f"Content-Length: {len(json_bytes)}\r\n\r\n".encode("utf-8") + json_bytes
 
         # 发送
         self.process.stdin.write(full_message)
@@ -323,7 +325,7 @@ class StdioTransport(MCPTransport):
                     if not line:
                         return  # EOF
 
-                    line_str = line.decode('utf-8').strip()
+                    line_str = line.decode("utf-8").strip()
                     if not line_str:
                         break  # 空行表示头结束
                     header_lines.append(line_str)
@@ -331,8 +333,8 @@ class StdioTransport(MCPTransport):
                 # 解析 Content-Length
                 content_length = None
                 for header_line in header_lines:
-                    if header_line.lower().startswith('content-length:'):
-                        content_length = int(header_line.split(':', 1)[1].strip())
+                    if header_line.lower().startswith("content-length:"):
+                        content_length = int(header_line.split(":", 1)[1].strip())
                         break
 
                 if content_length is None:
@@ -340,7 +342,7 @@ class StdioTransport(MCPTransport):
 
                 # 读取消息体
                 body_bytes = await self.process.stdout.readexactly(content_length)
-                body_str = body_bytes.decode('utf-8')
+                body_str = body_bytes.decode("utf-8")
 
                 # 解析 JSON
                 message = json.loads(body_str)
@@ -382,6 +384,7 @@ class StdioTransport(MCPTransport):
 # ============================================================
 # SSE 传输层 (SSE Transport) - 预留
 # ============================================================
+
 
 class SSETransport(MCPTransport):
     """SSE 传输层（预留）
@@ -431,6 +434,7 @@ class SSETransport(MCPTransport):
 # ============================================================
 # 传输层工厂 (Transport Factory)
 # ============================================================
+
 
 def create_transport(config: Dict[str, Any]) -> MCPTransport:
     """创建传输层实例

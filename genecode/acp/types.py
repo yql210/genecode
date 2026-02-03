@@ -26,6 +26,7 @@ from enum import Enum
 # ACP 配置类型 (Configuration Types)
 # ============================================================
 
+
 class McpServerConfig(BaseModel):
     """MCP 服务器配置
 
@@ -36,6 +37,7 @@ class McpServerConfig(BaseModel):
         transport: 传输类型 (stdio/sse)
         args: 启动参数
     """
+
     name: str = Field(..., description="服务器名称")
     transport: str = Field(default="stdio", description="传输类型")
     args: Dict[str, Any] = Field(default_factory=dict, description="启动参数")
@@ -51,6 +53,7 @@ class ModelConfig(BaseModel):
         model: 模型名称
         parameters: 模型参数 (temperature/max_tokens)
     """
+
     provider: str = Field(..., description="提供商")
     model: str = Field(..., description="模型名称")
     parameters: Dict[str, Any] = Field(default_factory=dict, description="模型参数")
@@ -59,6 +62,7 @@ class ModelConfig(BaseModel):
 # ============================================================
 # ACP 会话状态 (Session State)
 # ============================================================
+
 
 class ACPSessionState(BaseModel):
     """ACP 会话状态
@@ -76,16 +80,11 @@ class ACPSessionState(BaseModel):
         model: 模型配置
         mode_id: 模式 ID (可选)
     """
+
     id: str = Field(..., description="会话 ID")
     cwd: str = Field(..., description="工作目录")
-    mcp_servers: List[McpServerConfig] = Field(
-        default_factory=list,
-        description="MCP 服务器列表"
-    )
-    created_at: datetime = Field(
-        default_factory=datetime.now,
-        description="创建时间"
-    )
+    mcp_servers: List[McpServerConfig] = Field(default_factory=list, description="MCP 服务器列表")
+    created_at: datetime = Field(default_factory=datetime.now, description="创建时间")
     model: Optional[Dict[str, Any]] = Field(None, description="模型配置")
     mode_id: Optional[str] = Field(None, description="模式 ID")
 
@@ -93,6 +92,7 @@ class ACPSessionState(BaseModel):
 # ============================================================
 # ACP 请求类型 (Request Types)
 # ============================================================
+
 
 class InitializeRequest(BaseModel):
     """初始化请求
@@ -104,12 +104,10 @@ class InitializeRequest(BaseModel):
         client_version: 客户端版本
         capabilities: 客户端能力声明
     """
+
     client_name: str = Field(..., description="客户端名称")
     client_version: str = Field(..., description="客户端版本")
-    capabilities: Dict[str, Any] = Field(
-        default_factory=dict,
-        description="客户端能力"
-    )
+    capabilities: Dict[str, Any] = Field(default_factory=dict, description="客户端能力")
 
 
 class NewSessionRequest(BaseModel):
@@ -122,11 +120,9 @@ class NewSessionRequest(BaseModel):
         mcp_servers: MCP 服务器配置
         model: 模型配置
     """
+
     cwd: str = Field(..., description="工作目录")
-    mcp_servers: List[McpServerConfig] = Field(
-        default_factory=list,
-        description="MCP 服务器配置"
-    )
+    mcp_servers: List[McpServerConfig] = Field(default_factory=list, description="MCP 服务器配置")
     model: Optional[ModelConfig] = Field(None, description="模型配置")
 
 
@@ -138,6 +134,7 @@ class LoadSessionRequest(BaseModel):
     Attributes:
         session_id: 会话 ID
     """
+
     session_id: str = Field(..., description="会话 ID")
 
 
@@ -152,12 +149,10 @@ class PromptRequest(BaseModel):
         attachments: 附件列表
         stream: 是否流式返回
     """
+
     session_id: str = Field(..., description="会话 ID")
     content: str = Field(..., description="消息内容")
-    attachments: List[Dict[str, Any]] = Field(
-        default_factory=list,
-        description="附件列表"
-    )
+    attachments: List[Dict[str, Any]] = Field(default_factory=list, description="附件列表")
     stream: bool = Field(default=True, description="是否流式返回")
 
 
@@ -170,6 +165,7 @@ class SetSessionModelRequest(BaseModel):
         session_id: 会话 ID
         model: 新的模型配置
     """
+
     session_id: str = Field(..., description="会话 ID")
     model: ModelConfig = Field(..., description="模型配置")
 
@@ -183,6 +179,7 @@ class SetSessionModeRequest(BaseModel):
         session_id: 会话 ID
         mode_id: 模式 ID
     """
+
     session_id: str = Field(..., description="会话 ID")
     mode_id: str = Field(..., description="模式 ID")
 
@@ -196,6 +193,7 @@ class CancelNotification(BaseModel):
         session_id: 会话 ID
         reason: 取消原因
     """
+
     session_id: str = Field(..., description="会话 ID")
     reason: Optional[str] = Field(None, description="取消原因")
 
@@ -203,6 +201,7 @@ class CancelNotification(BaseModel):
 # ============================================================
 # ACP 响应类型 (Response Types)
 # ============================================================
+
 
 class InitializeResponse(BaseModel):
     """初始化响应
@@ -214,12 +213,10 @@ class InitializeResponse(BaseModel):
         server_version: 服务器版本
         capabilities: 服务器能力声明
     """
+
     server_name: str = Field(..., description="服务器名称")
     server_version: str = Field(..., description="服务器版本")
-    capabilities: Dict[str, Any] = Field(
-        default_factory=dict,
-        description="服务器能力"
-    )
+    capabilities: Dict[str, Any] = Field(default_factory=dict, description="服务器能力")
 
 
 class NewSessionResponse(BaseModel):
@@ -231,6 +228,7 @@ class NewSessionResponse(BaseModel):
         session_id: 会话 ID
         state: 会话状态
     """
+
     session_id: str = Field(..., description="会话 ID")
     state: ACPSessionState = Field(..., description="会话状态")
 
@@ -243,6 +241,7 @@ class LoadSessionResponse(BaseModel):
     Attributes:
         session: 会话状态
     """
+
     session: ACPSessionState = Field(..., description="会话状态")
 
 
@@ -261,6 +260,7 @@ class PromptResponse(BaseModel):
     【技术点】arbitrary_types_allowed
         Pydantic 需要允许任意类型来支持 AsyncIterator
     """
+
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     message_id: str = Field(..., description="消息 ID")
@@ -271,11 +271,13 @@ class PromptResponse(BaseModel):
 # ACP 事件类型 (Event Types)
 # ============================================================
 
+
 class ACPEventType(str, Enum):
     """ACP 事件类型枚举
 
     【用途】定义所有 ACP 标准事件类型
     """
+
     # 客户端请求
     INITIALIZE = "initialize"
     NEW_SESSION = "new_session"
@@ -303,17 +305,19 @@ class ACPEventType(str, Enum):
 # 工具类型映射 (Tool Type Mapping)
 # ============================================================
 
+
 class ToolKind(str, Enum):
     """工具类型枚举
 
     【用途】ACP 协议中的工具分类
     """
-    EXECUTE = "execute"    # 执行类 (bash)
-    FETCH = "fetch"        # 获取类 (webfetch)
-    EDIT = "edit"          # 编辑类 (write/edit)
-    SEARCH = "search"      # 搜索类 (grep/glob)
-    READ = "read"          # 读取类 (read/ls)
-    OTHER = "other"        # 其他
+
+    EXECUTE = "execute"  # 执行类 (bash)
+    FETCH = "fetch"  # 获取类 (webfetch)
+    EDIT = "edit"  # 编辑类 (write/edit)
+    SEARCH = "search"  # 搜索类 (grep/glob)
+    READ = "read"  # 读取类 (read/ls)
+    OTHER = "other"  # 其他
 
 
 # 工具名称到类型的映射

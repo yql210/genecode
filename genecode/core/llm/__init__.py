@@ -35,6 +35,7 @@ import os
 # 消息模型 (Message Models)
 # ============================================================
 
+
 class LLMessage(BaseModel):
     """LLM 消息模型
 
@@ -46,14 +47,8 @@ class LLMessage(BaseModel):
         content: 消息内容
     """
 
-    role: str = Field(
-        ...,
-        description="消息角色: system/user/assistant"
-    )
-    content: str = Field(
-        ...,
-        description="消息内容"
-    )
+    role: str = Field(..., description="消息角色: system/user/assistant")
+    content: str = Field(..., description="消息内容")
 
     def to_dict(self) -> Dict[str, str]:
         """转换为字典格式
@@ -62,15 +57,13 @@ class LLMessage(BaseModel):
             大多数 LLM API 使用以下格式:
             {"role": "user", "content": "..."}
         """
-        return {
-            "role": self.role,
-            "content": self.content
-        }
+        return {"role": self.role, "content": self.content}
 
 
 # ============================================================
 # 响应块模型 (Response Chunk)
 # ============================================================
+
 
 class Chunk(BaseModel):
     """流式响应块
@@ -86,31 +79,17 @@ class Chunk(BaseModel):
         tool_args: 工具参数（tool_call 类型）
     """
 
-    type: str = Field(
-        ...,
-        description="块类型: text/tool_call"
-    )
-    content: str = Field(
-        default="",
-        description="文本内容"
-    )
-    tool_name: Optional[str] = Field(
-        default=None,
-        description="工具名称"
-    )
-    tool_args: Optional[Dict[str, Any]] = Field(
-        default=None,
-        description="工具参数"
-    )
-    is_last: bool = Field(
-        default=False,
-        description="是否是最后一块"
-    )
+    type: str = Field(..., description="块类型: text/tool_call")
+    content: str = Field(default="", description="文本内容")
+    tool_name: Optional[str] = Field(default=None, description="工具名称")
+    tool_args: Optional[Dict[str, Any]] = Field(default=None, description="工具参数")
+    is_last: bool = Field(default=False, description="是否是最后一块")
 
 
 # ============================================================
 # 工具调用模型 (Tool Call)
 # ============================================================
+
 
 class ToolCall(BaseModel):
     """工具调用
@@ -123,23 +102,15 @@ class ToolCall(BaseModel):
         call_id: 调用 ID（用于关联结果）
     """
 
-    tool_name: str = Field(
-        ...,
-        description="工具名称"
-    )
-    args: Dict[str, Any] = Field(
-        ...,
-        description="工具参数"
-    )
-    call_id: str = Field(
-        ...,
-        description="调用 ID"
-    )
+    tool_name: str = Field(..., description="工具名称")
+    args: Dict[str, Any] = Field(..., description="工具参数")
+    call_id: str = Field(..., description="调用 ID")
 
 
 # ============================================================
 # LLM 提供商抽象 (LLM Provider Abstract)
 # ============================================================
+
 
 class LLMProvider(ABC):
     """LLM 提供商抽象基类
@@ -166,10 +137,7 @@ class LLMProvider(ABC):
 
     @abstractmethod
     async def generate(
-        self,
-        messages: List[LLMessage],
-        tools: List[Any],
-        stream: bool = True
+        self, messages: List[LLMessage], tools: List[Any], stream: bool = True
     ) -> AsyncIterator[Chunk]:
         """生成响应
 
@@ -198,6 +166,7 @@ class LLMProvider(ABC):
 # ============================================================
 # Anthropic 提供商 (Anthropic Provider)
 # ============================================================
+
 
 class AnthropicProvider(LLMProvider):
     """Anthropic (Claude) 提供商
@@ -244,17 +213,13 @@ class AnthropicProvider(LLMProvider):
         # 这样可以避免在未安装包时报错
         try:
             from anthropic import AsyncAnthropic
+
             self.client = AsyncAnthropic(api_key=api_key)
         except ImportError:
-            raise ImportError(
-                "请安装 anthropic 包: pip install anthropic"
-            )
+            raise ImportError("请安装 anthropic 包: pip install anthropic")
 
     async def generate(
-        self,
-        messages: List[LLMessage],
-        tools: List[Any],
-        stream: bool = True
+        self, messages: List[LLMessage], tools: List[Any], stream: bool = True
     ) -> AsyncIterator[Chunk]:
         """生成响应
 
@@ -302,7 +267,7 @@ class AnthropicProvider(LLMProvider):
             model=self.model,
             messages=api_messages,
             tools=tools_dict if tools_dict else None,
-            stream=True
+            stream=True,
         )
 
         # Step 4 & 5: 流式返回响应
@@ -312,10 +277,7 @@ class AnthropicProvider(LLMProvider):
             async for event in response:
                 # 处理内容块
                 if event.type == "content_block_delta":
-                    yield Chunk(
-                        type="text",
-                        content=event.delta.text
-                    )
+                    yield Chunk(type="text", content=event.delta.text)
 
                 # 处理工具调用
                 elif event.type == "content_block_stop":
@@ -326,7 +288,7 @@ class AnthropicProvider(LLMProvider):
                                 type="tool_call",
                                 tool_name=tool_use.name,
                                 tool_args=tool_use.input,
-                                is_last=True
+                                is_last=True,
                             )
                     break
 
@@ -348,17 +310,20 @@ class AnthropicProvider(LLMProvider):
         for tool in tools:
             if hasattr(tool, "get_schema"):
                 schema = tool.get_schema()
-                result.append({
-                    "name": schema["name"],
-                    "description": schema["description"],
-                    "input_schema": schema["inputSchema"]
-                })
+                result.append(
+                    {
+                        "name": schema["name"],
+                        "description": schema["description"],
+                        "input_schema": schema["inputSchema"],
+                    }
+                )
         return result
 
 
 # ============================================================
 # 提供商工厂 (Provider Factory)
 # ============================================================
+
 
 class LLMProviderFactory:
     """LLM 提供商工厂
@@ -383,11 +348,7 @@ class LLMProviderFactory:
     }
 
     @classmethod
-    def create(
-        self,
-        provider_type: str,
-        config: Dict[str, Any]
-    ) -> LLMProvider:
+    def create(self, provider_type: str, config: Dict[str, Any]) -> LLMProvider:
         """创建提供商实例
 
         Args:
@@ -410,13 +371,11 @@ class LLMProviderFactory:
 
         if not provider_class:
             raise ValueError(
-                f"未知的提供商类型: {provider_type}. "
-                f"支持的类型: {list(self._providers.keys())}"
+                f"未知的提供商类型: {provider_type}. " f"支持的类型: {list(self._providers.keys())}"
             )
 
         return provider_class(
-            api_key=config["api_key"],
-            model=config.get("model", "claude-sonnet-4")
+            api_key=config["api_key"], model=config.get("model", "claude-sonnet-4")
         )
 
     @classmethod
@@ -439,19 +398,17 @@ class LLMProviderFactory:
 # 使用示例
 # ============================================================
 
+
 async def example_usage():
     """使用示例"""
 
     # 创建提供商
     provider = LLMProviderFactory().create(
-        "anthropic",
-        {"api_key": os.environ.get("ANTHROPIC_API_KEY", "")}
+        "anthropic", {"api_key": os.environ.get("ANTHROPIC_API_KEY", "")}
     )
 
     # 准备消息
-    messages = [
-        LLMessage(role="user", content="Hello, Claude!")
-    ]
+    messages = [LLMessage(role="user", content="Hello, Claude!")]
 
     # 生成响应
     print("响应: ", end="")
@@ -463,4 +420,5 @@ async def example_usage():
 
 if __name__ == "__main__":
     import asyncio
+
     asyncio.run(example_usage())

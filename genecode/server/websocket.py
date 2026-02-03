@@ -47,31 +47,29 @@ logger = logging.getLogger(__name__)
 # WebSocket 消息模型 (WebSocket Message Models)
 # ============================================================
 
+
 class WSMessage(BaseModel):
     """WebSocket 消息基类
 
     【消息格式】
         所有 WebSocket 消息都包含 type 和 data 字段
     """
-    type: str = Field(
-        ...,
-        description="消息类型"
-    )
-    data: Dict[str, Any] = Field(
-        default_factory=dict,
-        description="消息数据"
-    )
+
+    type: str = Field(..., description="消息类型")
+    data: Dict[str, Any] = Field(default_factory=dict, description="消息数据")
 
 
 # ============================================================
 # 客户端消息类型 (Client Message Types)
 # ============================================================
 
+
 class SessionMessageData(BaseModel):
     """会话消息数据
 
     【用途】客户端发送用户消息
     """
+
     session_id: str = Field(..., description="会话 ID")
     content: str = Field(..., description="消息内容")
 
@@ -81,6 +79,7 @@ class SessionCancelData(BaseModel):
 
     【用途】取消正在进行的请求
     """
+
     session_id: str = Field(..., description="会话 ID")
 
 
@@ -89,6 +88,7 @@ class PermissionReplyData(BaseModel):
 
     【用途】响应权限请求
     """
+
     session_id: str = Field(..., description="会话 ID")
     allowed: bool = Field(..., description="是否允许")
 
@@ -97,11 +97,13 @@ class PermissionReplyData(BaseModel):
 # 服务器消息类型 (Server Message Types)
 # ============================================================
 
+
 class MessageDeltaData(BaseModel):
     """消息增量数据
 
     【用途】流式发送文本内容
     """
+
     session_id: str = Field(..., description="会话 ID")
     chunk: str = Field(..., description="文本块")
 
@@ -111,6 +113,7 @@ class ToolCallData(BaseModel):
 
     【用途】通知客户端工具被调用
     """
+
     session_id: str = Field(..., description="会话 ID")
     tool: str = Field(..., description="工具名称")
     args: Dict[str, Any] = Field(default_factory=dict, description="工具参数")
@@ -121,6 +124,7 @@ class PermissionAskedData(BaseModel):
 
     【用途】向客户端请求权限批准
     """
+
     session_id: str = Field(..., description="会话 ID")
     permission: str = Field(..., description="权限名称")
     patterns: list[str] = Field(default_factory=list, description="匹配模式")
@@ -131,6 +135,7 @@ class ErrorData(BaseModel):
 
     【用途】发送错误信息
     """
+
     session_id: str = Field(..., description="会话 ID")
     error: str = Field(..., description="错误消息")
 
@@ -138,6 +143,7 @@ class ErrorData(BaseModel):
 # ============================================================
 # 连接管理器 (Connection Manager)
 # ============================================================
+
 
 class ConnectionManager:
     """WebSocket 连接管理器
@@ -264,6 +270,7 @@ def get_connection_manager() -> ConnectionManager:
 # WebSocket 端点 (WebSocket Endpoint)
 # ============================================================
 
+
 async def websocket_endpoint(websocket: WebSocket, session_id: str):
     """WebSocket 端点
 
@@ -281,8 +288,7 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
     session = session_manager.get_session(session_id)
     if not session:
         await websocket.close(
-            code=status.WS_1008_POLICY_VIOLATION,
-            reason=f"会话不存在: {session_id}"
+            code=status.WS_1008_POLICY_VIOLATION, reason=f"会话不存在: {session_id}"
         )
         return
 
@@ -302,21 +308,13 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
         manager.disconnect(session_id)
     except Exception as e:
         logger.error(f"WebSocket 错误 {session_id}: {e}")
-        await manager.send_json(session_id, {
-            "type": "error",
-            "data": {
-                "session_id": session_id,
-                "error": str(e)
-            }
-        })
+        await manager.send_json(
+            session_id, {"type": "error", "data": {"session_id": session_id, "error": str(e)}}
+        )
         manager.disconnect(session_id)
 
 
-async def _handle_message(
-    manager: ConnectionManager,
-    session_id: str,
-    message: WSMessage
-) -> None:
+async def _handle_message(manager: ConnectionManager, session_id: str, message: WSMessage) -> None:
     """处理接收到的消息
 
     【策略模式】根据消息类型分发到不同的处理器
@@ -335,19 +333,17 @@ async def _handle_message(
     elif msg_type == "permission.reply":
         await _handle_permission_reply(manager, session_id, message.data)
     else:
-        await manager.send_json(session_id, {
-            "type": "error",
-            "data": {
-                "session_id": session_id,
-                "error": f"未知的消息类型: {msg_type}"
-            }
-        })
+        await manager.send_json(
+            session_id,
+            {
+                "type": "error",
+                "data": {"session_id": session_id, "error": f"未知的消息类型: {msg_type}"},
+            },
+        )
 
 
 async def _handle_session_message(
-    manager: ConnectionManager,
-    session_id: str,
-    data: Dict[str, Any]
+    manager: ConnectionManager, session_id: str, data: Dict[str, Any]
 ) -> None:
     """处理会话消息
 
@@ -375,10 +371,7 @@ async def _handle_session_message(
         agent = AgentFactory().create(session.agent_name)
 
         # 添加用户消息
-        session_manager.add_message(
-            session_id,
-            Message(role="user", content=msg_data.content)
-        )
+        session_manager.add_message(session_id, Message(role="user", content=msg_data.content))
 
         # 运行代理并流式发送响应
         full_response = ""
@@ -386,45 +379,39 @@ async def _handle_session_message(
             if chunk.type == "text":
                 full_response += chunk.content
                 # 发送增量
-                await manager.send_json(session_id, {
-                    "type": "session.message.delta",
-                    "data": {
-                        "session_id": session_id,
-                        "chunk": chunk.content
-                    }
-                })
+                await manager.send_json(
+                    session_id,
+                    {
+                        "type": "session.message.delta",
+                        "data": {"session_id": session_id, "chunk": chunk.content},
+                    },
+                )
             elif chunk.type == "tool_call":
                 # 发送工具调用通知
-                await manager.send_json(session_id, {
-                    "type": "session.tool.call",
-                    "data": {
-                        "session_id": session_id,
-                        "tool": chunk.tool_name,
-                        "args": chunk.tool_args or {}
-                    }
-                })
+                await manager.send_json(
+                    session_id,
+                    {
+                        "type": "session.tool.call",
+                        "data": {
+                            "session_id": session_id,
+                            "tool": chunk.tool_name,
+                            "args": chunk.tool_args or {},
+                        },
+                    },
+                )
 
         # 添加助手消息到会话
-        session_manager.add_message(
-            session_id,
-            Message(role="assistant", content=full_response)
-        )
+        session_manager.add_message(session_id, Message(role="assistant", content=full_response))
 
     except Exception as e:
         logger.error(f"处理会话消息失败 {session_id}: {e}")
-        await manager.send_json(session_id, {
-            "type": "error",
-            "data": {
-                "session_id": session_id,
-                "error": str(e)
-            }
-        })
+        await manager.send_json(
+            session_id, {"type": "error", "data": {"session_id": session_id, "error": str(e)}}
+        )
 
 
 async def _handle_session_cancel(
-    manager: ConnectionManager,
-    session_id: str,
-    data: Dict[str, Any]
+    manager: ConnectionManager, session_id: str, data: Dict[str, Any]
 ) -> None:
     """处理取消请求
 
@@ -437,16 +424,13 @@ async def _handle_session_cancel(
     """
     # TODO: 实现取消逻辑
     # 需要在代理中添加取消令牌支持
-    await manager.send_json(session_id, {
-        "type": "session.cancelled",
-        "data": {"session_id": session_id}
-    })
+    await manager.send_json(
+        session_id, {"type": "session.cancelled", "data": {"session_id": session_id}}
+    )
 
 
 async def _handle_permission_reply(
-    manager: ConnectionManager,
-    session_id: str,
-    data: Dict[str, Any]
+    manager: ConnectionManager, session_id: str, data: Dict[str, Any]
 ) -> None:
     """处理权限响应
 

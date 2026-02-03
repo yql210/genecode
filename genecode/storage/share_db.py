@@ -46,7 +46,8 @@ class ShareDatabase:
     async def initialize(self) -> None:
         """初始化数据库表"""
         async with aiosqlite.connect(self.db_path) as db:
-            await db.execute("""
+            await db.execute(
+                """
                 CREATE TABLE IF NOT EXISTS shares (
                     share_id TEXT PRIMARY KEY,
                     session_id TEXT NOT NULL,
@@ -55,14 +56,12 @@ class ShareDatabase:
                     access_count INTEGER DEFAULT 0,
                     max_access INTEGER
                 )
-            """)
+            """
+            )
             await db.commit()
 
     async def create_share(
-        self,
-        session_id: str,
-        expires_hours: Optional[int] = None,
-        max_access: Optional[int] = None
+        self, session_id: str, expires_hours: Optional[int] = None, max_access: Optional[int] = None
     ) -> str:
         """创建分享记录
 
@@ -86,7 +85,7 @@ class ShareDatabase:
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute(
                 "INSERT INTO shares (share_id, session_id, expires_at, max_access) VALUES (?, ?, ?, ?)",
-                (share_id, session_id, expires_at, max_access)
+                (share_id, session_id, expires_at, max_access),
             )
             await db.commit()
 
@@ -106,8 +105,7 @@ class ShareDatabase:
         """
         async with aiosqlite.connect(self.db_path) as db:
             async with db.execute(
-                "SELECT session_id, expires_at FROM shares WHERE share_id = ?",
-                (share_id,)
+                "SELECT session_id, expires_at FROM shares WHERE share_id = ?", (share_id,)
             ) as cursor:
                 row = await cursor.fetchone()
 
@@ -141,7 +139,7 @@ class ShareDatabase:
         async with aiosqlite.connect(self.db_path) as db:
             async with db.execute(
                 "SELECT access_count, max_access, expires_at FROM shares WHERE share_id = ?",
-                (share_id,)
+                (share_id,),
             ) as cursor:
                 row = await cursor.fetchone()
 
@@ -164,7 +162,7 @@ class ShareDatabase:
                 # 增加计数
                 await db.execute(
                     "UPDATE shares SET access_count = access_count + 1 WHERE share_id = ?",
-                    (share_id,)
+                    (share_id,),
                 )
                 await db.commit()
 
@@ -180,10 +178,7 @@ class ShareDatabase:
             >>> await db.delete_share("share-abc-123")
         """
         async with aiosqlite.connect(self.db_path) as db:
-            await db.execute(
-                "DELETE FROM shares WHERE share_id = ?",
-                (share_id,)
-            )
+            await db.execute("DELETE FROM shares WHERE share_id = ?", (share_id,))
             await db.commit()
 
     async def cleanup_expired(self) -> int:
@@ -198,7 +193,7 @@ class ShareDatabase:
         async with aiosqlite.connect(self.db_path) as db:
             cursor = await db.execute(
                 "DELETE FROM shares WHERE expires_at IS NOT NULL AND expires_at < ?",
-                (datetime.now().isoformat(),)
+                (datetime.now().isoformat(),),
             )
             await db.commit()
 

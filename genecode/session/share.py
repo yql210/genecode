@@ -46,7 +46,7 @@ class SessionShare:
         created_at: datetime,
         expires_at: Optional[datetime] = None,
         access_count: int = 0,
-        max_access: Optional[int] = None
+        max_access: Optional[int] = None,
     ):
         self.url = url
         self.created_at = created_at
@@ -84,10 +84,7 @@ class SessionShareManager:
         self._shares: dict[str, tuple[str, datetime]] = {}  # share_id -> (session_id, expires_at)
 
     async def create_share(
-        self,
-        session_id: str,
-        expires_hours: Optional[int] = None,
-        max_access: Optional[int] = None
+        self, session_id: str, expires_hours: Optional[int] = None, max_access: Optional[int] = None
     ) -> SessionShare:
         """创建分享链接
 
@@ -113,7 +110,7 @@ class SessionShareManager:
             created_at=datetime.now(),
             expires_at=expires_at,
             access_count=0,
-            max_access=max_access
+            max_access=max_access,
         )
 
         # 存储分享映射

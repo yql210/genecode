@@ -57,6 +57,7 @@ logger = logging.getLogger(__name__)
 # ACP Agent 抽象接口 (Abstract Interface)
 # ============================================================
 
+
 class ACPAgent(ABC):
     """ACP Agent 抽象接口
 
@@ -65,58 +66,37 @@ class ACPAgent(ABC):
     """
 
     @abstractmethod
-    async def initialize(
-        self,
-        params: InitializeRequest
-    ) -> InitializeResponse:
+    async def initialize(self, params: InitializeRequest) -> InitializeResponse:
         """初始化 ACP 连接"""
         pass
 
     @abstractmethod
-    async def new_session(
-        self,
-        params: NewSessionRequest
-    ) -> NewSessionResponse:
+    async def new_session(self, params: NewSessionRequest) -> NewSessionResponse:
         """创建新会话"""
         pass
 
     @abstractmethod
-    async def load_session(
-        self,
-        params: LoadSessionRequest
-    ) -> LoadSessionResponse:
+    async def load_session(self, params: LoadSessionRequest) -> LoadSessionResponse:
         """加载已有会话"""
         pass
 
     @abstractmethod
-    async def set_session_model(
-        self,
-        params: SetSessionModelRequest
-    ) -> None:
+    async def set_session_model(self, params: SetSessionModelRequest) -> None:
         """设置会话模型"""
         pass
 
     @abstractmethod
-    async def set_session_mode(
-        self,
-        params: SetSessionModeRequest
-    ) -> None:
+    async def set_session_mode(self, params: SetSessionModeRequest) -> None:
         """设置会话模式"""
         pass
 
     @abstractmethod
-    async def prompt(
-        self,
-        params: PromptRequest
-    ) -> PromptResponse:
+    async def prompt(self, params: PromptRequest) -> PromptResponse:
         """处理用户提示"""
         pass
 
     @abstractmethod
-    async def cancel(
-        self,
-        params: CancelNotification
-    ) -> None:
+    async def cancel(self, params: CancelNotification) -> None:
         """取消操作"""
         pass
 
@@ -124,6 +104,7 @@ class ACPAgent(ABC):
 # ============================================================
 # GeneCode ACP Agent 实现 (Implementation)
 # ============================================================
+
 
 class GeneCodeACPAgent(ACPAgent):
     """GeneCode 的 ACP Agent 实现
@@ -138,10 +119,7 @@ class GeneCodeACPAgent(ACPAgent):
         self._acp_session_manager = get_acp_session_manager()
         self._agent_factory = AgentFactory()
 
-    async def initialize(
-        self,
-        params: InitializeRequest
-    ) -> InitializeResponse:
+    async def initialize(self, params: InitializeRequest) -> InitializeResponse:
         """初始化 ACP 连接
 
         【执行流程】
@@ -178,10 +156,7 @@ class GeneCodeACPAgent(ACPAgent):
             - _get_model_capabilities: 获取模型能力列表
             - _get_mode_capabilities: 获取模式能力列表
         """
-        logger.info(
-            f"ACP 初始化: client={params.client_name}, "
-            f"version={params.client_version}"
-        )
+        logger.info(f"ACP 初始化: client={params.client_name}, " f"version={params.client_version}")
 
         return InitializeResponse(
             server_name="genecode",
@@ -190,19 +165,11 @@ class GeneCodeACPAgent(ACPAgent):
                 "tools": self._get_tool_capabilities(),
                 "models": self._get_model_capabilities(),
                 "modes": self._get_mode_capabilities(),
-                "features": [
-                    "streaming",
-                    "subagent",
-                    "permission",
-                    "mcp"
-                ]
-            }
+                "features": ["streaming", "subagent", "permission", "mcp"],
+            },
         )
 
-    async def new_session(
-        self,
-        params: NewSessionRequest
-    ) -> NewSessionResponse:
+    async def new_session(self, params: NewSessionRequest) -> NewSessionResponse:
         """创建新会话
 
         【技术点】会话生命周期管理
@@ -228,10 +195,7 @@ class GeneCodeACPAgent(ACPAgent):
         """
         return await self._acp_session_manager.create_session(params)
 
-    async def load_session(
-        self,
-        params: LoadSessionRequest
-    ) -> LoadSessionResponse:
+    async def load_session(self, params: LoadSessionRequest) -> LoadSessionResponse:
         """加载已有会话
 
         【技术点】会话恢复
@@ -258,10 +222,7 @@ class GeneCodeACPAgent(ACPAgent):
         """
         return await self._acp_session_manager.load_session(params)
 
-    async def set_session_model(
-        self,
-        params: SetSessionModelRequest
-    ) -> None:
+    async def set_session_model(self, params: SetSessionModelRequest) -> None:
         """设置会话模型
 
         【技术点】动态模型切换
@@ -282,15 +243,9 @@ class GeneCodeACPAgent(ACPAgent):
         See Also:
             - ModelConfig: 模型配置类
         """
-        await self._acp_session_manager.set_model(
-            params.session_id,
-            params.model
-        )
+        await self._acp_session_manager.set_model(params.session_id, params.model)
 
-    async def set_session_mode(
-        self,
-        params: SetSessionModeRequest
-    ) -> None:
+    async def set_session_mode(self, params: SetSessionModeRequest) -> None:
         """设置会话模式
 
         【技术点】代理模式切换
@@ -311,15 +266,9 @@ class GeneCodeACPAgent(ACPAgent):
         See Also:
             - AgentFactory: 代理工厂，支持多种模式
         """
-        await self._acp_session_manager.set_mode(
-            params.session_id,
-            params.mode_id
-        )
+        await self._acp_session_manager.set_mode(params.session_id, params.mode_id)
 
-    async def prompt(
-        self,
-        params: PromptRequest
-    ) -> PromptResponse:
+    async def prompt(self, params: PromptRequest) -> PromptResponse:
         """处理用户提示
 
         【执行流程】
@@ -367,9 +316,7 @@ class GeneCodeACPAgent(ACPAgent):
             - ACPSessionManager: 会话管理器
         """
         # 获取会话
-        acp_session = self._acp_session_manager.get_session(
-            params.session_id
-        )
+        acp_session = self._acp_session_manager.get_session(params.session_id)
 
         # 确定代理类型
         agent_type = acp_session.mode_id or "default"
@@ -386,22 +333,13 @@ class GeneCodeACPAgent(ACPAgent):
             【技术点】内部生成器函数
                 在外部函数内部定义，捕获 acp_session 和 params 上下文
             """
-            async for chunk in agent.run(
-                acp_session.id,
-                params.content
-            ):
+            async for chunk in agent.run(acp_session.id, params.content):
                 if chunk.type == "text":
                     yield chunk.content
 
-        return PromptResponse(
-            message_id=message_id,
-            content=stream_content()
-        )
+        return PromptResponse(message_id=message_id, content=stream_content())
 
-    async def cancel(
-        self,
-        params: CancelNotification
-    ) -> None:
+    async def cancel(self, params: CancelNotification) -> None:
         """取消操作
 
         【执行流程】
@@ -434,14 +372,9 @@ class GeneCodeACPAgent(ACPAgent):
         See Also:
             - ACPSessionManager: 会话管理器
         """
-        acp_session = self._acp_session_manager.get_session(
-            params.session_id
-        )
+        acp_session = self._acp_session_manager.get_session(params.session_id)
 
-        logger.info(
-            f"取消操作: session={params.session_id}, "
-            f"reason={params.reason}"
-        )
+        logger.info(f"取消操作: session={params.session_id}, " f"reason={params.reason}")
 
     def _get_tool_capabilities(self) -> List[Dict[str, Any]]:
         """获取工具能力列表
@@ -464,11 +397,13 @@ class GeneCodeACPAgent(ACPAgent):
 
         for tool_name in registry.list_tools():
             tool = registry.get_tool(tool_name)
-            tools.append({
-                "name": tool.name,
-                "description": tool.description,
-                "kind": "execute" if tool.permission_required else "read"
-            })
+            tools.append(
+                {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "kind": "execute" if tool.permission_required else "read",
+                }
+            )
 
         return tools
 
@@ -486,12 +421,7 @@ class GeneCodeACPAgent(ACPAgent):
             >>> for provider in capabilities:
             ...     print(f"{provider['provider']}: {provider['models']}")
         """
-        return [
-            {
-                "provider": "anthropic",
-                "models": ["claude-sonnet-4", "claude-opus-4"]
-            }
-        ]
+        return [{"provider": "anthropic", "models": ["claude-sonnet-4", "claude-opus-4"]}]
 
     def _get_mode_capabilities(self) -> List[Dict[str, str]]:
         """获取模式能力列表

@@ -131,6 +131,7 @@ def get_mcp_manager():
         >>> manager = get_mcp_manager()
     """
     from genecode.extensions.mcp.manager import MCPManager
+
     return MCPManager.get_instance()
 
 
@@ -138,15 +139,19 @@ def __getattr__(name: str):
     """延迟导入实现"""
     if name == "MCPManager":
         from genecode.extensions.mcp.manager import MCPManager
+
         return MCPManager
     elif name == "MCPClient":
         from genecode.extensions.mcp.client import MCPClient
+
         return MCPClient
     elif name == "MCPServer":
         from genecode.extensions.mcp.server import MCPServer
+
         return MCPServer
     elif name == "create_transport":
         from genecode.extensions.mcp.transport import create_transport
+
         return create_transport
     else:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

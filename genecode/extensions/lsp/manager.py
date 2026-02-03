@@ -156,11 +156,7 @@ class LSPManager:
         return cls._instance
 
     @classmethod
-    def register_client_class(
-        cls,
-        extensions: List[str],
-        client_class: type[LSPClient]
-    ) -> None:
+    def register_client_class(cls, extensions: List[str], client_class: type[LSPClient]) -> None:
         """注册 LSP 客户端类
 
         【技术点】注册模式
@@ -181,9 +177,7 @@ class LSPManager:
             cls._client_classes[ext] = client_class
 
     async def get_client(
-        self,
-        file_path: str,
-        root_path: Optional[str] = None
+        self, file_path: str, root_path: Optional[str] = None
     ) -> Optional[LSPClient]:
         """获取文件的 LSP 客户端
 
@@ -376,6 +370,7 @@ class LSPManager:
 # ============================================================
 # 全局函数 (Global Functions)
 # ============================================================
+
 
 def get_lsp_manager() -> LSPManager:
     """获取 LSP 管理器实例

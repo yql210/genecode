@@ -75,7 +75,7 @@ from pydantic import BaseModel, create_model
 # 类型变量定义
 # ============================================================
 
-T = TypeVar('T', bound=BaseModel)
+T = TypeVar("T", bound=BaseModel)
 """工具输入类型变量
 
 【技术点】泛型类型
@@ -88,6 +88,7 @@ T = TypeVar('T', bound=BaseModel)
 # ============================================================
 # 工具输入/输出基类
 # ============================================================
+
 
 class ToolInput(BaseModel):
     """工具输入基类
@@ -157,7 +158,7 @@ class ToolOutput(BaseModel):
     """
 
     @classmethod
-    def success_result(cls, data: Any) -> 'ToolOutput':
+    def success_result(cls, data: Any) -> "ToolOutput":
         """创建成功结果
 
         Args:
@@ -172,7 +173,7 @@ class ToolOutput(BaseModel):
         return cls(success=True, data=data)
 
     @classmethod
-    def error_result(cls, error: str) -> 'ToolOutput':
+    def error_result(cls, error: str) -> "ToolOutput":
         """创建失败结果
 
         Args:
@@ -190,6 +191,7 @@ class ToolOutput(BaseModel):
 # ============================================================
 # 工具执行上下文
 # ============================================================
+
 
 class ToolContext(BaseModel):
     """工具执行上下文
@@ -223,6 +225,7 @@ class ToolContext(BaseModel):
 # ============================================================
 # 工具抽象基类
 # ============================================================
+
 
 class Tool(ABC, Generic[T]):
     """工具抽象基类
@@ -307,11 +310,7 @@ class Tool(ABC, Generic[T]):
     """
 
     @abstractmethod
-    async def execute(
-        self,
-        input: T,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: T, context: ToolContext) -> ToolOutput:
         """执行工具
 
         【技术点】异步方法
@@ -348,6 +347,7 @@ class Tool(ABC, Generic[T]):
 # ============================================================
 # 工具装饰器 (Tool Decorator)
 # ============================================================
+
 
 def tool(config: Dict[str, Any]) -> Callable[[Type], Type[Tool]]:
     """工具装饰器工厂
@@ -452,9 +452,7 @@ def tool(config: Dict[str, Any]) -> Callable[[Type], Type[Tool]]:
 
         # 添加 execute 方法
         async def execute(
-            self,
-            input: input_schema,  # type: ignore
-            context: ToolContext
+            self, input: input_schema, context: ToolContext  # type: ignore
         ) -> ToolOutput:
             """执行工具
 
@@ -524,11 +522,8 @@ def create_input_schema(parameters: Dict[str, Type]) -> Type[ToolInput]:
         # 没有参数时，使用空模型
         class EmptyInput(ToolInput):
             pass
+
         return EmptyInput
 
     # 使用 Pydantic 的 create_model 动态创建模型
-    return create_model(
-        'DynamicInput',
-        __base__=ToolInput,
-        **parameters
-    )
+    return create_model("DynamicInput", __base__=ToolInput, **parameters)

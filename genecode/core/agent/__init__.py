@@ -48,6 +48,7 @@ from genecode.config import get_config
 # 代理状态 (Agent State)
 # ============================================================
 
+
 class AgentState(BaseModel):
     """代理状态
 
@@ -62,31 +63,17 @@ class AgentState(BaseModel):
         is_running: 是否正在运行
     """
 
-    session_id: str = Field(
-        ...,
-        description="会话 ID"
-    )
-    agent_name: str = Field(
-        ...,
-        description="代理名称"
-    )
-    messages: List[LLMessage] = Field(
-        default_factory=list,
-        description="消息历史"
-    )
-    current_task: Optional[str] = Field(
-        default=None,
-        description="当前任务"
-    )
-    is_running: bool = Field(
-        default=False,
-        description="是否正在运行"
-    )
+    session_id: str = Field(..., description="会话 ID")
+    agent_name: str = Field(..., description="代理名称")
+    messages: List[LLMessage] = Field(default_factory=list, description="消息历史")
+    current_task: Optional[str] = Field(default=None, description="当前任务")
+    is_running: bool = Field(default=False, description="是否正在运行")
 
 
 # ============================================================
 # 代理配置 (Agent Config)
 # ============================================================
+
 
 class AgentConfig(BaseModel):
     """代理配置
@@ -99,31 +86,19 @@ class AgentConfig(BaseModel):
         system_prompt: 系统提示词
     """
 
-    name: str = Field(
-        ...,
-        description="代理名称"
-    )
-    description: str = Field(
-        default="AI 编程代理",
-        description="代理描述"
-    )
-    model: Optional[str] = Field(
-        default=None,
-        description="模型名称"
-    )
-    permission: Dict[str, Any] = Field(
-        default_factory=dict,
-        description="权限规则"
-    )
+    name: str = Field(..., description="代理名称")
+    description: str = Field(default="AI 编程代理", description="代理描述")
+    model: Optional[str] = Field(default=None, description="模型名称")
+    permission: Dict[str, Any] = Field(default_factory=dict, description="权限规则")
     system_prompt: str = Field(
-        default="你是一个 AI 编程助手，可以帮助用户完成各种编程任务。",
-        description="系统提示词"
+        default="你是一个 AI 编程助手，可以帮助用户完成各种编程任务。", description="系统提示词"
     )
 
 
 # ============================================================
 # 代理基类 (Agent Base Class)
 # ============================================================
+
 
 class Agent(ABC):
     """代理抽象基类
@@ -161,11 +136,7 @@ class Agent(ABC):
             self.permission_engine.add_rules_from_config(config.permission)
 
     @abstractmethod
-    async def run(
-        self,
-        session_id: str,
-        user_message: str
-    ) -> AsyncIterator[Chunk]:
+    async def run(self, session_id: str, user_message: str) -> AsyncIterator[Chunk]:
         """运行代理
 
         【核心方法】主执行循环
@@ -221,25 +192,16 @@ class Agent(ABC):
         messages = []
 
         # 添加系统消息
-        messages.append(LLMessage(
-            role="system",
-            content=self.config.system_prompt
-        ))
+        messages.append(LLMessage(role="system", content=self.config.system_prompt))
 
         # 添加历史消息
         for msg in session.messages:
-            messages.append(LLMessage(
-                role=msg.role,
-                content=msg.content
-            ))
+            messages.append(LLMessage(role=msg.role, content=msg.content))
 
         return messages
 
     async def _handle_tool_call(
-        self,
-        session: Session,
-        tool_name: str,
-        tool_args: Dict[str, Any]
+        self, session: Session, tool_name: str, tool_args: Dict[str, Any]
     ) -> str:
         """处理工具调用
 
@@ -283,10 +245,7 @@ class Agent(ABC):
         # Step 2: 检查权限
         # TODO: 在完整实现中，这里需要等待用户批准
         # 简化版本：直接检查是否允许
-        action = self.permission_engine.check(
-            tool_name,
-            str(tool_args)
-        )
+        action = self.permission_engine.check(tool_name, str(tool_args))
 
         if action == PermissionAction.DENY:
             return f"错误: 权限不足，不允许使用 {tool_name}"
@@ -299,9 +258,7 @@ class Agent(ABC):
 
         # Step 4: 执行工具
         context = ToolContext(
-            cwd=session.project_path,
-            session_id=session.id,
-            project_path=session.project_path
+            cwd=session.project_path, session_id=session.id, project_path=session.project_path
         )
 
         result = await tool.execute(input_obj, context)
@@ -319,6 +276,7 @@ class Agent(ABC):
 # ============================================================
 # Build 代理 (Build Agent)
 # ============================================================
+
 
 class BuildAgent(Agent):
     """Build 代理
@@ -351,15 +309,11 @@ class BuildAgent(Agent):
 - 执行命令
 - 分析代码
 
-在执行操作前，请考虑是否真的需要这样做。"""
+在执行操作前，请考虑是否真的需要这样做。""",
         )
         super().__init__(config)
 
-    async def run(
-        self,
-        session_id: str,
-        user_message: str
-    ) -> AsyncIterator[Chunk]:
+    async def run(self, session_id: str, user_message: str) -> AsyncIterator[Chunk]:
         """运行代理
 
         Args:
@@ -377,10 +331,7 @@ class BuildAgent(Agent):
             raise ValueError(f"会话不存在: {session_id}")
 
         # 添加用户消息
-        session.add_message(Message(
-            role="user",
-            content=user_message
-        ))
+        session.add_message(Message(role="user", content=user_message))
 
         # 准备 LLM 消息
         messages = self._prepare_messages(session)
@@ -392,11 +343,7 @@ class BuildAgent(Agent):
             raise ValueError("未配置 Anthropic 提供商")
 
         provider = LLMProviderFactory().create(
-            "anthropic",
-            {
-                "api_key": provider_config.api_key,
-                "model": config.model
-            }
+            "anthropic", {"api_key": provider_config.api_key, "model": config.model}
         )
 
         # 获取工具列表
@@ -419,22 +366,18 @@ class BuildAgent(Agent):
             elif chunk.type == "tool_call":
                 # 执行工具
                 result = await self._handle_tool_call(
-                    session,
-                    chunk.tool_name,
-                    chunk.tool_args or {}
+                    session, chunk.tool_name, chunk.tool_args or {}
                 )
                 tool_results.append(result)
 
         # 添加助手消息到会话
-        session.add_message(Message(
-            role="assistant",
-            content=full_response
-        ))
+        session.add_message(Message(role="assistant", content=full_response))
 
 
 # ============================================================
 # Plan 代理 (Plan Agent)
 # ============================================================
+
 
 class PlanAgent(Agent):
     """Plan 代理
@@ -473,15 +416,11 @@ class PlanAgent(Agent):
 - 设计软件架构
 
 你是一个只读代理，不能修改文件或执行命令。
-请专注于分析和规划，给出清晰的建议和步骤。"""
+请专注于分析和规划，给出清晰的建议和步骤。""",
         )
         super().__init__(config)
 
-    async def run(
-        self,
-        session_id: str,
-        user_message: str
-    ) -> AsyncIterator[Chunk]:
+    async def run(self, session_id: str, user_message: str) -> AsyncIterator[Chunk]:
         """运行代理
 
         Args:
@@ -499,10 +438,7 @@ class PlanAgent(Agent):
             raise ValueError(f"会话不存在: {session_id}")
 
         # 添加用户消息
-        session.add_message(Message(
-            role="user",
-            content=user_message
-        ))
+        session.add_message(Message(role="user", content=user_message))
 
         # 准备 LLM 消息
         messages = self._prepare_messages(session)
@@ -514,11 +450,7 @@ class PlanAgent(Agent):
             raise ValueError("未配置 Anthropic 提供商")
 
         provider = LLMProviderFactory().create(
-            "anthropic",
-            {
-                "api_key": provider_config.api_key,
-                "model": config.model
-            }
+            "anthropic", {"api_key": provider_config.api_key, "model": config.model}
         )
 
         # 获取只读工具列表
@@ -535,22 +467,18 @@ class PlanAgent(Agent):
                 yield chunk
             elif chunk.type == "tool_call":
                 result = await self._handle_tool_call(
-                    session,
-                    chunk.tool_name,
-                    chunk.tool_args or {}
+                    session, chunk.tool_name, chunk.tool_args or {}
                 )
                 # 对于 plan 代理，工具结果会作为上下文
 
         # 添加助手消息到会话
-        session.add_message(Message(
-            role="assistant",
-            content=full_response
-        ))
+        session.add_message(Message(role="assistant", content=full_response))
 
 
 # ============================================================
 # Explore 代理 (Explore Agent)
 # ============================================================
+
 
 class ExploreAgent(Agent):
     """Explore 代理
@@ -594,15 +522,11 @@ class ExploreAgent(Agent):
 - 分析项目组织
 
 你是一个只读代理，专注于快速分析。
-请给出简洁、直接的回答，优先使用 glob 和 grep 工具。"""
+请给出简洁、直接的回答，优先使用 glob 和 grep 工具。""",
         )
         super().__init__(config)
 
-    async def run(
-        self,
-        session_id: str,
-        user_message: str
-    ) -> AsyncIterator[Chunk]:
+    async def run(self, session_id: str, user_message: str) -> AsyncIterator[Chunk]:
         """运行代理
 
         Args:
@@ -620,10 +544,7 @@ class ExploreAgent(Agent):
             raise ValueError(f"会话不存在: {session_id}")
 
         # 添加用户消息
-        session.add_message(Message(
-            role="user",
-            content=user_message
-        ))
+        session.add_message(Message(role="user", content=user_message))
 
         # 准备 LLM 消息
         messages = self._prepare_messages(session)
@@ -635,11 +556,7 @@ class ExploreAgent(Agent):
             raise ValueError("未配置 Anthropic 提供商")
 
         provider = LLMProviderFactory().create(
-            "anthropic",
-            {
-                "api_key": provider_config.api_key,
-                "model": config.model
-            }
+            "anthropic", {"api_key": provider_config.api_key, "model": config.model}
         )
 
         # 获取只读工具列表
@@ -656,21 +573,17 @@ class ExploreAgent(Agent):
                 yield chunk
             elif chunk.type == "tool_call":
                 result = await self._handle_tool_call(
-                    session,
-                    chunk.tool_name,
-                    chunk.tool_args or {}
+                    session, chunk.tool_name, chunk.tool_args or {}
                 )
 
         # 添加助手消息到会话
-        session.add_message(Message(
-            role="assistant",
-            content=full_response
-        ))
+        session.add_message(Message(role="assistant", content=full_response))
 
 
 # ============================================================
 # Debug 代理 (Debug Agent)
 # ============================================================
+
 
 class DebugAgent(Agent):
     """Debug 代理
@@ -709,15 +622,11 @@ class DebugAgent(Agent):
 - 执行调试命令帮助诊断问题
 
 在修改任何文件或执行命令前，请先分析问题的根本原因。
-使用 read 工具检查相关代码，使用 bash 运行测试。"""
+使用 read 工具检查相关代码，使用 bash 运行测试。""",
         )
         super().__init__(config)
 
-    async def run(
-        self,
-        session_id: str,
-        user_message: str
-    ) -> AsyncIterator[Chunk]:
+    async def run(self, session_id: str, user_message: str) -> AsyncIterator[Chunk]:
         """运行代理
 
         Args:
@@ -735,10 +644,7 @@ class DebugAgent(Agent):
             raise ValueError(f"会话不存在: {session_id}")
 
         # 添加用户消息
-        session.add_message(Message(
-            role="user",
-            content=user_message
-        ))
+        session.add_message(Message(role="user", content=user_message))
 
         # 准备 LLM 消息
         messages = self._prepare_messages(session)
@@ -750,11 +656,7 @@ class DebugAgent(Agent):
             raise ValueError("未配置 Anthropic 提供商")
 
         provider = LLMProviderFactory().create(
-            "anthropic",
-            {
-                "api_key": provider_config.api_key,
-                "model": config.model
-            }
+            "anthropic", {"api_key": provider_config.api_key, "model": config.model}
         )
 
         # 获取工具列表
@@ -773,22 +675,18 @@ class DebugAgent(Agent):
                 yield chunk
             elif chunk.type == "tool_call":
                 result = await self._handle_tool_call(
-                    session,
-                    chunk.tool_name,
-                    chunk.tool_args or {}
+                    session, chunk.tool_name, chunk.tool_args or {}
                 )
                 tool_results.append(result)
 
         # 添加助手消息到会话
-        session.add_message(Message(
-            role="assistant",
-            content=full_response
-        ))
+        session.add_message(Message(role="assistant", content=full_response))
 
 
 # ============================================================
 # General 代理 (General Agent)
 # ============================================================
+
 
 class GeneralAgent(Agent):
     """General 代理
@@ -831,15 +729,11 @@ class GeneralAgent(Agent):
 - 跟踪任务进度并在必要时调整策略
 
 你可以使用所有可用工具来完成用户的任务。
-在执行前，请先分析任务需求，制定清晰的执行计划。"""
+在执行前，请先分析任务需求，制定清晰的执行计划。""",
         )
         super().__init__(config)
 
-    async def run(
-        self,
-        session_id: str,
-        user_message: str
-    ) -> AsyncIterator[Chunk]:
+    async def run(self, session_id: str, user_message: str) -> AsyncIterator[Chunk]:
         """运行代理
 
         Args:
@@ -857,10 +751,7 @@ class GeneralAgent(Agent):
             raise ValueError(f"会话不存在: {session_id}")
 
         # 添加用户消息
-        session.add_message(Message(
-            role="user",
-            content=user_message
-        ))
+        session.add_message(Message(role="user", content=user_message))
 
         # 准备 LLM 消息
         messages = self._prepare_messages(session)
@@ -872,11 +763,7 @@ class GeneralAgent(Agent):
             raise ValueError("未配置 Anthropic 提供商")
 
         provider = LLMProviderFactory().create(
-            "anthropic",
-            {
-                "api_key": provider_config.api_key,
-                "model": config.model
-            }
+            "anthropic", {"api_key": provider_config.api_key, "model": config.model}
         )
 
         # 获取所有工具列表
@@ -895,22 +782,18 @@ class GeneralAgent(Agent):
                 yield chunk
             elif chunk.type == "tool_call":
                 result = await self._handle_tool_call(
-                    session,
-                    chunk.tool_name,
-                    chunk.tool_args or {}
+                    session, chunk.tool_name, chunk.tool_args or {}
                 )
                 tool_results.append(result)
 
         # 添加助手消息到会话
-        session.add_message(Message(
-            role="assistant",
-            content=full_response
-        ))
+        session.add_message(Message(role="assistant", content=full_response))
 
 
 # ============================================================
 # GraphAgent - LangGraph 代理 (Phase 2)
 # ============================================================
+
 
 class GraphAgent(Agent):
     """基于 LangGraph 的 Agent
@@ -947,15 +830,11 @@ class GraphAgent(Agent):
 - 执行命令
 - 分析代码
 
-在执行操作前，请考虑是否真的需要这样做。"""
+在执行操作前，请考虑是否真的需要这样做。""",
         )
         super().__init__(config)
 
-    async def run(
-        self,
-        session_id: str,
-        user_message: str
-    ) -> AsyncIterator[Chunk]:
+    async def run(self, session_id: str, user_message: str) -> AsyncIterator[Chunk]:
         """运行 Agent (使用 LangGraph)
 
         【执行流程】
@@ -983,10 +862,7 @@ class GraphAgent(Agent):
             ValueError: 会话不存在
             RuntimeError: LangGraph 运行失败
         """
-        from genecode.core.graph import (
-            check_langgraph_available,
-            run_agent_graph
-        )
+        from genecode.core.graph import check_langgraph_available, run_agent_graph
         from genecode.session import get_session_manager
         from genecode.core.llm.types import Chunk
 
@@ -996,6 +872,7 @@ class GraphAgent(Agent):
 
             # 降级：创建 BuildAgent 并运行
             from genecode.core.agent import BuildAgent
+
             build_agent = BuildAgent()
 
             async for chunk in build_agent.run(session_id, user_message):
@@ -1009,34 +886,24 @@ class GraphAgent(Agent):
             raise ValueError(f"会话不存在: {session_id}")
 
         # 添加用户消息
-        session.add_message(Message(
-            role="user",
-            content=user_message
-        ))
+        session.add_message(Message(role="user", content=user_message))
 
         # 运行 LangGraph
         result = await run_agent_graph(
-            message=user_message,
-            session_id=session_id,
-            max_iterations=10
+            message=user_message, session_id=session_id, max_iterations=10
         )
 
         # 流式返回结果（模拟）
-        yield Chunk(
-            type="text",
-            content=result.final_response
-        )
+        yield Chunk(type="text", content=result.final_response)
 
         # 添加助手消息到会话
-        session.add_message(Message(
-            role="assistant",
-            content=result.final_response
-        ))
+        session.add_message(Message(role="assistant", content=result.final_response))
 
 
 # ============================================================
 # 代理工厂 (Agent Factory)
 # ============================================================
+
 
 class AgentFactory:
     """代理工厂
@@ -1083,8 +950,7 @@ class AgentFactory:
 
         if not agent_class:
             raise ValueError(
-                f"未知的代理类型: {agent_name}. "
-                f"支持的类型: {list(cls._agents.keys())}"
+                f"未知的代理类型: {agent_name}. " f"支持的类型: {list(cls._agents.keys())}"
             )
 
         return agent_class()
@@ -1109,6 +975,7 @@ class AgentFactory:
 # 使用示例
 # ============================================================
 
+
 async def example_usage():
     """使用示例"""
 
@@ -1117,10 +984,7 @@ async def example_usage():
 
     # 创建会话
     session_manager = get_session_manager()
-    session = session_manager.create_session(
-        project_path="/tmp/test",
-        agent_name="build"
-    )
+    session = session_manager.create_session(project_path="/tmp/test", agent_name="build")
 
     # 运行代理
     print("AI: ", end="")

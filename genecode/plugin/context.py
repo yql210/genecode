@@ -43,6 +43,7 @@ from typing import TypedDict, Optional
 # 项目信息 (Project Info)
 # ============================================================
 
+
 class ProjectInfo(TypedDict):
     """项目信息
 
@@ -79,6 +80,7 @@ class ProjectInfo(TypedDict):
 # GeneCode SDK 客户端占位
 # ============================================================
 
+
 class GeneCodeClient:
     """GeneCode SDK 客户端
 
@@ -112,6 +114,7 @@ class GeneCodeClient:
 # ============================================================
 # 插件上下文 (Plugin Context)
 # ============================================================
+
 
 class PluginContext(TypedDict):
     """插件上下文

@@ -5,9 +5,9 @@ GeneCode - LangGraph 工作流单元测试
 
 【测试范围】
     1. AgentState 状态定义
-    2. WorkflowNodes 工作流节点
-    3. WorkflowBuilder 工作流构建器
-    4. example_usage 使用示例
+    2. 节点函数 (_llm_node, _tool_node)
+    3. 条件边函数 (_should_continue)
+    4. 图构建器 (build_agent_graph)
 
 【测试框架】
     - pytest
@@ -15,6 +15,7 @@ GeneCode - LangGraph 工作流单元测试
 
 import pytest
 from typing import Any, Dict, List, Optional
+from unittest.mock import MagicMock, AsyncMock
 
 
 # ============================================================
@@ -32,22 +33,26 @@ class TestAgentState:
         assert AgentState is not None
 
     def test_agent_state_structure(self):
-        """测试 AgentState 结构"""
+        """测试 AgentState 结构 (Phase 2: LangGraph)"""
         from genecode.core.graph import AgentState
 
-        # 创建一个符合 AgentState 的字典
+        # 创建一个符合新 AgentState 的字典
         state: AgentState = {
             "messages": [],
             "current_task": "测试任务",
-            "tools": [],
-            "next_action": "continue"
+            "next_action": "llm",
+            "iteration": 0,
+            "max_iterations": 10,
+            "done": False
         }
 
         # 验证所有字段存在
         assert "messages" in state
         assert "current_task" in state
-        assert "tools" in state
         assert "next_action" in state
+        assert "iteration" in state
+        assert "max_iterations" in state
+        assert "done" in state
 
     def test_agent_state_with_messages(self):
         """测试带消息的 AgentState"""
@@ -61,289 +66,280 @@ class TestAgentState:
         state: AgentState = {
             "messages": messages,
             "current_task": "对话",
-            "tools": [],
-            "next_action": None
+            "next_action": None,
+            "iteration": 1,
+            "max_iterations": 10,
+            "done": False
         }
 
         assert len(state["messages"]) == 2
         assert state["messages"][0]["role"] == "user"
 
-    def test_agent_state_with_tools(self):
-        """测试带工具的 AgentState"""
-        from genecode.core.graph import AgentState
-
-        tools = [
-            {"name": "read", "description": "读取文件"},
-            {"name": "write", "description": "写入文件"}
-        ]
-
-        state: AgentState = {
-            "messages": [],
-            "current_task": None,
-            "tools": tools,
-            "next_action": "tool_call"
-        }
-
-        assert len(state["tools"]) == 2
-        assert state["tools"][0]["name"] == "read"
-
-    def test_agent_state_optional_fields(self):
-        """测试可选字段"""
+    def test_agent_state_with_iteration(self):
+        """测试带迭代计数的 AgentState"""
         from genecode.core.graph import AgentState
 
         state: AgentState = {
             "messages": [],
             "current_task": None,
-            "tools": [],
-            "next_action": None
+            "next_action": "llm",
+            "iteration": 5,
+            "max_iterations": 10,
+            "done": False
         }
 
-        assert state["current_task"] is None
-        assert state["next_action"] is None
+        assert state["iteration"] == 5
+        assert state["max_iterations"] == 10
+        assert state["done"] is False
+
+    def test_agent_state_done(self):
+        """测试完成状态的 AgentState"""
+        from genecode.core.graph import AgentState
+
+        state: AgentState = {
+            "messages": [],
+            "current_task": None,
+            "next_action": "end",
+            "iteration": 10,
+            "max_iterations": 10,
+            "done": True
+        }
+
+        assert state["done"] is True
+        assert state["next_action"] == "end"
 
 
 # ============================================================
-# 测试 WorkflowNodes (Test WorkflowNodes)
+# 测试节点函数 (Test Node Functions)
 # ============================================================
 
-class TestWorkflowNodes:
-    """WorkflowNodes 测试"""
+class TestNodeFunctions:
+    """节点函数测试"""
 
     def test_llm_node_exists(self):
-        """测试 llm_node 存在"""
-        from genecode.core.graph import WorkflowNodes
+        """测试 _llm_node 函数存在"""
+        from genecode.core.graph import _llm_node
+        assert callable(_llm_node)
 
-        assert hasattr(WorkflowNodes, "llm_node")
+    def test_llm_node_is_async(self):
+        """测试 _llm_node 是异步函数"""
+        import inspect
+        from genecode.core.graph import _llm_node
 
-    def test_llm_node_returns_state(self):
-        """测试 llm_node 返回状态"""
-        from genecode.core.graph import WorkflowNodes, AgentState
-
-        state: AgentState = {
-            "messages": [],
-            "current_task": "测试",
-            "tools": [],
-            "next_action": None
-        }
-
-        result = WorkflowNodes.llm_node(state)
-
-        # 验证返回状态
-        assert result is state
+        assert inspect.iscoroutinefunction(_llm_node)
 
     def test_tool_node_exists(self):
-        """测试 tool_node 存在"""
-        from genecode.core.graph import WorkflowNodes
+        """测试 _tool_node 函数存在"""
+        from genecode.core.graph import _tool_node
+        assert callable(_tool_node)
 
-        assert hasattr(WorkflowNodes, "tool_node")
-
-    def test_tool_node_returns_state(self):
-        """测试 tool_node 返回状态"""
-        from genecode.core.graph import WorkflowNodes, AgentState
-
-        state: AgentState = {
-            "messages": [],
-            "current_task": "测试",
-            "tools": [],
-            "next_action": "tool_call"
-        }
-
-        result = WorkflowNodes.tool_node(state)
-
-        # 验证返回状态
-        assert result is state
-
-    def test_nodes_are_static_methods(self):
-        """测试节点是静态方法"""
-        from genecode.core.graph import WorkflowNodes
+    def test_tool_node_is_async(self):
+        """测试 _tool_node 是异步函数"""
         import inspect
+        from genecode.core.graph import _tool_node
 
-        # 验证是静态方法
-        assert isinstance(inspect.getattr_static(WorkflowNodes, "llm_node"), staticmethod)
-        assert isinstance(inspect.getattr_static(WorkflowNodes, "tool_node"), staticmethod)
+        assert inspect.iscoroutinefunction(_tool_node)
 
+    def test_should_continue_exists(self):
+        """测试 _should_continue 函数存在"""
+        from genecode.core.graph import _should_continue
+        assert callable(_should_continue)
 
-# ============================================================
-# 测试 WorkflowBuilder (Test WorkflowBuilder)
-# ============================================================
-
-class TestWorkflowBuilder:
-    """WorkflowBuilder 测试"""
-
-    def test_builder_exists(self):
-        """测试 WorkflowBuilder 存在"""
-        from genecode.core.graph import WorkflowBuilder
-
-        assert WorkflowBuilder is not None
-
-    def test_builder_can_be_instantiated(self):
-        """测试可以创建 WorkflowBuilder 实例"""
-        from genecode.core.graph import WorkflowBuilder
-
-        builder = WorkflowBuilder()
-        assert isinstance(builder, WorkflowBuilder)
-
-    def test_build_graph_exists(self):
-        """测试 build_graph 方法存在"""
-        from genecode.core.graph import WorkflowBuilder
-
-        builder = WorkflowBuilder()
-        assert hasattr(builder, "build_graph")
-
-    def test_build_graph_returns_none_phase1(self):
-        """测试 Phase 1 build_graph 返回 None"""
-        from genecode.core.graph import WorkflowBuilder
-
-        builder = WorkflowBuilder()
-        result = builder.build_graph()
-
-        # Phase 1 返回 None（简化实现）
-        assert result is None
-
-    def test_build_graph_callable(self):
-        """测试 build_graph 可调用"""
-        from genecode.core.graph import WorkflowBuilder
-
-        builder = WorkflowBuilder()
-        assert callable(builder.build_graph)
-
-
-# ============================================================
-# 测试使用示例 (Test Example Usage)
-# ============================================================
-
-class TestExampleUsage:
-    """使用示例测试"""
-
-    def test_example_usage_exists(self):
-        """测试 example_usage 函数存在"""
-        from genecode.core.graph import example_usage
-
-        assert callable(example_usage)
-
-    def test_example_usage_runs(self):
-        """测试 example_usage 可以运行"""
-        from genecode.core.graph import example_usage
-
-        # 运行示例（不应该抛出异常）
-        try:
-            example_usage()
-            assert True
-        except Exception as e:
-            pytest.fail(f"example_usage() raised {e}")
-
-    def test_example_usage_creates_builder(self):
-        """测试 example_usage 创建 WorkflowBuilder"""
-        from genecode.core.graph import WorkflowBuilder, example_usage
-
-        # 由于 example_usage 没有返回值，我们只测试它能运行
-        # 并验证相关组件可以正常创建
-        builder = WorkflowBuilder()
-        assert builder is not None
-
-
-# ============================================================
-# 集成测试 (Integration Tests)
-# ============================================================
-
-class TestWorkflowIntegration:
-    """工作流集成测试"""
-
-    def test_full_state_flow(self):
-        """测试完整状态流"""
-        from genecode.core.graph import AgentState, WorkflowNodes
-
-        # 创建初始状态
-        state: AgentState = {
-            "messages": [{"role": "user", "content": "Hello"}],
-            "current_task": "Greet user",
-            "tools": [],
-            "next_action": "respond"
-        }
-
-        # 通过 llm_node 处理
-        state = WorkflowNodes.llm_node(state)
-
-        # 验证状态仍然有效
-        assert state["current_task"] == "Greet user"
-
-    def test_state_with_tool_call(self):
-        """测试带工具调用的状态流"""
-        from genecode.core.graph import AgentState, WorkflowNodes
-
-        # 创建带工具调用的状态
-        state: AgentState = {
-            "messages": [],
-            "current_task": "Read file",
-            "tools": [{"name": "read", "description": "Read file"}],
-            "next_action": "tool_call"
-        }
-
-        # 通过 tool_node 处理
-        state = WorkflowNodes.tool_node(state)
-
-        # 验证状态仍然有效
-        assert state["next_action"] == "tool_call"
-
-    def test_builder_workflow(self):
-        """测试构建器工作流"""
-        from genecode.core.graph import WorkflowBuilder, AgentState
-
-        # 创建构建器
-        builder = WorkflowBuilder()
-
-        # 构建图
-        graph = builder.build_graph()
-
-        # Phase 1 返回 None
-        assert graph is None
-
-
-# ============================================================
-# 测试状态验证 (Test State Validation)
-# ============================================================
-
-class TestStateValidation:
-    """状态验证测试"""
-
-    def test_state_with_all_fields(self):
-        """测试包含所有字段的状态"""
-        from genecode.core.graph import AgentState
-
-        state: AgentState = {
-            "messages": [{"role": "user", "content": "Test"}],
-            "current_task": "Complete task",
-            "tools": [{"name": "test", "description": "Test tool"}],
-            "next_action": "execute"
-        }
-
-        # 验证所有字段可访问
-        assert state["messages"][0]["content"] == "Test"
-        assert state["current_task"] == "Complete task"
-        assert len(state["tools"]) == 1
-        assert state["next_action"] == "execute"
-
-    def test_state_with_empty_collections(self):
-        """测试空集合状态"""
-        from genecode.core.graph import AgentState
+    def test_should_continue_returns_route(self):
+        """测试 _should_continue 返回路由"""
+        from genecode.core.graph import _should_continue, AgentState
 
         state: AgentState = {
             "messages": [],
             "current_task": None,
-            "tools": [],
-            "next_action": None
+            "next_action": "llm",
+            "iteration": 1,
+            "max_iterations": 10,
+            "done": False
         }
 
-        # 验证空集合
-        assert len(state["messages"]) == 0
-        assert len(state["tools"]) == 0
-        assert state["current_task"] is None
-        assert state["next_action"] is None
+        result = _should_continue(state)
+        assert result in ["llm", "tools", "end"]
 
 
 # ============================================================
-# 运行测试 (Run Tests)
+# 测试图构建器 (Test Graph Builder)
 # ============================================================
 
-if __name__ == "__main__":
-    pytest.main([__file__, "-v", "--tb=short"])
+class TestGraphBuilder:
+    """图构建器测试"""
+
+    def test_build_agent_graph_exists(self):
+        """测试 build_agent_graph 函数存在"""
+        from genecode.core.graph import build_agent_graph
+
+        assert callable(build_agent_graph)
+
+    def test_build_agent_graph_returns_graph(self):
+        """测试 build_agent_graph 返回 StateGraph"""
+        if not pytest.importorskip("langgraph"):
+            pytest.skip("LangGraph 未安装")
+
+        from genecode.core.graph import build_agent_graph
+
+        graph = build_agent_graph()
+        assert graph is not None
+
+    def test_get_agent_graph_exists(self):
+        """测试 get_agent_graph 函数存在"""
+        from genecode.core.graph import get_agent_graph
+
+        assert callable(get_agent_graph)
+
+    def test_get_agent_graph_singleton(self):
+        """测试 get_agent_graph 返回单例"""
+        if not pytest.importorskip("langgraph"):
+            pytest.skip("LangGraph 未安装")
+
+        from genecode.core.graph import get_agent_graph
+
+        graph1 = get_agent_graph()
+        graph2 = get_agent_graph()
+        assert graph1 is graph2
+
+    def test_check_langgraph_available_exists(self):
+        """测试 check_langgraph_available 函数存在"""
+        from genecode.core.graph import check_langgraph_available
+
+        assert callable(check_langgraph_available)
+
+    def test_check_langgraph_available_returns_bool(self):
+        """测试 check_langgraph_available 返回布尔值"""
+        from genecode.core.graph import check_langgraph_available
+
+        result = check_langgraph_available()
+        assert isinstance(result, bool)
+
+
+# ============================================================
+# 测试运行函数 (Test Run Functions)
+# ============================================================
+
+class TestRunFunctions:
+    """运行函数测试"""
+
+    def test_run_agent_graph_exists(self):
+        """测试 run_agent_graph 函数存在"""
+        from genecode.core.graph import run_agent_graph
+
+        assert callable(run_agent_graph)
+
+    def test_run_agent_graph_is_async(self):
+        """测试 run_agent_graph 是异步函数"""
+        import inspect
+        from genecode.core.graph import run_agent_graph
+
+        assert inspect.iscoroutinefunction(run_agent_graph)
+
+    def test_graph_input_exists(self):
+        """测试 GraphInput 类存在"""
+        from genecode.core.graph import GraphInput
+
+        assert GraphInput is not None
+
+    def test_graph_output_exists(self):
+        """测试 GraphOutput 类存在"""
+        from genecode.core.graph import GraphOutput
+
+        assert GraphOutput is not None
+
+    def test_graph_input_creation(self):
+        """测试 GraphInput 创建"""
+        from genecode.core.graph import GraphInput
+
+        input_obj = GraphInput(
+            message="测试消息",
+            session_id="test-123",
+            max_iterations=15
+        )
+
+        assert input_obj.message == "测试消息"
+        assert input_obj.session_id == "test-123"
+        assert input_obj.max_iterations == 15
+
+    def test_graph_output_creation(self):
+        """测试 GraphOutput 创建"""
+        from genecode.core.graph import GraphOutput
+
+        messages = [
+            {"role": "user", "content": "Hello"}
+        ]
+
+        output = GraphOutput(
+            messages=messages,
+            final_response="Hi there!",
+            iterations=2
+        )
+
+        assert output.messages == messages
+        assert output.final_response == "Hi there!"
+        assert output.iterations == 2
+
+
+# ============================================================
+# 测试可视化函数 (Test Visualization Functions)
+# ============================================================
+
+class TestVisualizationFunctions:
+    """可视化函数测试"""
+
+    def test_visualize_graph_exists(self):
+        """测试 visualize_graph 函数存在"""
+        from genecode.core.graph import visualize_graph
+
+        assert callable(visualize_graph)
+
+    def test_get_graph_mermaid_exists(self):
+        """测试 get_graph_mermaid 函数存在"""
+        from genecode.core.graph import get_graph_mermaid
+
+        assert callable(get_graph_mermaid)
+
+
+# ============================================================
+# 测试导出 (Test Exports)
+# ============================================================
+
+class TestExports:
+    """测试模块导出"""
+
+    def test_module_exports_agent_state(self):
+        """测试模块导出 AgentState"""
+        from genecode.core.graph import AgentState
+
+        assert AgentState is not None
+
+    def test_module_exports_graph_input(self):
+        """测试模块导出 GraphInput"""
+        from genecode.core.graph import GraphInput
+
+        assert GraphInput is not None
+
+    def test_module_exports_graph_output(self):
+        """测试模块导出 GraphOutput"""
+        from genecode.core.graph import GraphOutput
+
+        assert GraphOutput is not None
+
+    def test_module_exports_run_agent_graph(self):
+        """测试模块导出 run_agent_graph"""
+        from genecode.core.graph import run_agent_graph
+
+        assert run_agent_graph is not None
+
+    def test_module_exports_build_agent_graph(self):
+        """测试模块导出 build_agent_graph"""
+        from genecode.core.graph import build_agent_graph
+
+        assert build_agent_graph is not None
+
+    def test_module_exports_get_agent_graph(self):
+        """测试模块导出 get_agent_graph"""
+        from genecode.core.graph import get_agent_graph
+
+        assert get_agent_graph is not None

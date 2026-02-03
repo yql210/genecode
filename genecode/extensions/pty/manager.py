@@ -148,7 +148,7 @@ class PTYManager:
         session_id: Optional[str],
         command: str,
         env: Optional[dict] = None,
-        cwd: Optional[str] = None
+        cwd: Optional[str] = None,
     ) -> PTYSession:
         """创建 PTY 会话
 
@@ -278,11 +278,7 @@ class PTYManager:
         for session_id in list(self._sessions.keys()):
             await self.close_session(session_id)
 
-    async def read_all_output(
-        self,
-        session_id: str,
-        timeout: float = 0.1
-    ) -> AsyncIterator[str]:
+    async def read_all_output(self, session_id: str, timeout: float = 0.1) -> AsyncIterator[str]:
         """读取会话的所有输出
 
         【执行流程】
@@ -352,6 +348,7 @@ class PTYManager:
 # ============================================================
 # 全局函数 (Global Functions)
 # ============================================================
+
 
 def get_pty_manager() -> PTYManager:
     """获取 PTY 管理器实例

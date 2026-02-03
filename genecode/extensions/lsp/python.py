@@ -188,11 +188,12 @@ class PythonLSPClient(LSPClient):
 
         try:
             # 读取文件内容
-            with open(file_path, 'r', encoding='utf-8') as f:
+            with open(file_path, "r", encoding="utf-8") as f:
                 content = f.read()
 
             # 发送 didOpen 通知
             from genecode.extensions.lsp.protocol import LSPNotification
+
             notification = LSPNotification(
                 method="textDocument/didOpen",
                 params={
@@ -200,9 +201,9 @@ class PythonLSPClient(LSPClient):
                         "uri": uri,
                         "languageId": "python",
                         "version": 1,
-                        "text": content
+                        "text": content,
                     }
-                }
+                },
             )
             await self._send_notification(notification)
 
@@ -262,10 +263,7 @@ class PythonLSPClient(LSPClient):
         return await super().get_symbols(file_path)
 
     async def get_completions(
-        self,
-        file_path: str,
-        line: int,
-        character: int
+        self, file_path: str, line: int, character: int
     ) -> List[Dict[str, Any]]:
         """获取 Python 代码补全
 
@@ -306,12 +304,7 @@ class PythonLSPClient(LSPClient):
         """
         return await super().get_completions(file_path, line, character)
 
-    async def get_hover(
-        self,
-        file_path: str,
-        line: int,
-        character: int
-    ) -> Dict[str, Any]:
+    async def get_hover(self, file_path: str, line: int, character: int) -> Dict[str, Any]:
         """获取悬停提示信息
 
         【功能说明】
@@ -337,10 +330,7 @@ class PythonLSPClient(LSPClient):
 
         response = await self._send_request(
             LSPMethod.TEXT_DOCUMENT_HOVER,
-            {
-                "textDocument": {"uri": uri},
-                "position": {"line": line, "character": character}
-            }
+            {"textDocument": {"uri": uri}, "position": {"line": line, "character": character}},
         )
 
         if response.is_error():
@@ -349,10 +339,7 @@ class PythonLSPClient(LSPClient):
         return response.result or {}
 
     async def get_definition(
-        self,
-        file_path: str,
-        line: int,
-        character: int
+        self, file_path: str, line: int, character: int
     ) -> List[Dict[str, Any]]:
         """跳转到定义
 
@@ -380,10 +367,7 @@ class PythonLSPClient(LSPClient):
 
         response = await self._send_request(
             LSPMethod.TEXT_DOCUMENT_DEFINITION,
-            {
-                "textDocument": {"uri": uri},
-                "position": {"line": line, "character": character}
-            }
+            {"textDocument": {"uri": uri}, "position": {"line": line, "character": character}},
         )
 
         if response.is_error():
@@ -399,11 +383,7 @@ class PythonLSPClient(LSPClient):
         return result
 
     async def get_references(
-        self,
-        file_path: str,
-        line: int,
-        character: int,
-        include_declaration: bool = False
+        self, file_path: str, line: int, character: int, include_declaration: bool = False
     ) -> List[Dict[str, Any]]:
         """查找所有引用
 
@@ -433,10 +413,8 @@ class PythonLSPClient(LSPClient):
             {
                 "textDocument": {"uri": uri},
                 "position": {"line": line, "character": character},
-                "context": {
-                    "includeDeclaration": include_declaration
-                }
-            }
+                "context": {"includeDeclaration": include_declaration},
+            },
         )
 
         if response.is_error():
@@ -455,6 +433,7 @@ class PythonLSPClient(LSPClient):
 # 模块初始化 (Module Initialization)
 # ============================================================
 
+
 # 自动注册到 LSPManager
 def _register_python_client() -> None:
     """自动注册 Python LSP 客户端
@@ -464,10 +443,8 @@ def _register_python_client() -> None:
         确保 Python 客户端自动可用。
     """
     from genecode.extensions.lsp.manager import LSPManager
-    LSPManager.register_client_class(
-        extensions=[".py", ".pyi"],
-        client_class=PythonLSPClient
-    )
+
+    LSPManager.register_client_class(extensions=[".py", ".pyi"], client_class=PythonLSPClient)
 
 
 # 执行注册

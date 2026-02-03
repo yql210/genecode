@@ -18,6 +18,7 @@ from typing import Optional
 # 代理路由器 (Agent Router)
 # ============================================================
 
+
 class AgentRouter:
     """代理路由器
 
@@ -38,34 +39,45 @@ class AgentRouter:
 
     # 只读任务关键词
     READONLY_KEYWORDS = [
-        "分析", "查看", "读取", "探索", "搜索", "查找",
-        "explain", "analyze", "explore", "search", "find", "show",
-        "了解", "理解", "说明", "介绍"
+        "分析",
+        "查看",
+        "读取",
+        "探索",
+        "搜索",
+        "查找",
+        "explain",
+        "analyze",
+        "explore",
+        "search",
+        "find",
+        "show",
+        "了解",
+        "理解",
+        "说明",
+        "介绍",
     ]
 
     # 调试任务关键词
     DEBUG_KEYWORDS = [
-        "调试", "debug", "错误", "error", "bug", "修复",
-        "问题", "问题定位", "失败", "不工作"
+        "调试",
+        "debug",
+        "错误",
+        "error",
+        "bug",
+        "修复",
+        "问题",
+        "问题定位",
+        "失败",
+        "不工作",
     ]
 
     def __init__(self):
         """初始化代理路由器"""
         # 编译关键词正则
-        self._readonly_pattern = re.compile(
-            "|".join(self.READONLY_KEYWORDS),
-            re.IGNORECASE
-        )
-        self._debug_pattern = re.compile(
-            "|".join(self.DEBUG_KEYWORDS),
-            re.IGNORECASE
-        )
+        self._readonly_pattern = re.compile("|".join(self.READONLY_KEYWORDS), re.IGNORECASE)
+        self._debug_pattern = re.compile("|".join(self.DEBUG_KEYWORDS), re.IGNORECASE)
 
-    def route(
-        self,
-        task: str,
-        user_preference: Optional[str] = None
-    ) -> str:
+    def route(self, task: str, user_preference: Optional[str] = None) -> str:
         """路由任务到合适的代理
 
         【路由逻辑】

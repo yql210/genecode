@@ -171,6 +171,7 @@ def get_lsp_manager():
         >>> client = await manager.get_client("main.py")
     """
     from genecode.extensions.lsp.manager import LSPManager
+
     return LSPManager.get_instance()
 
 
@@ -183,12 +184,15 @@ def __getattr__(name: str):
     """
     if name == "LSPManager":
         from genecode.extensions.lsp.manager import LSPManager
+
         return LSPManager
     elif name == "LSPClient":
         from genecode.extensions.lsp.client import LSPClient
+
         return LSPClient
     elif name == "PythonLSPClient":
         from genecode.extensions.lsp.python import PythonLSPClient
+
         return PythonLSPClient
     else:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

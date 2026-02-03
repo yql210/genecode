@@ -37,6 +37,7 @@ logger = logging.getLogger(__name__)
 # ACP 工具适配器 (Tool Adapter)
 # ============================================================
 
+
 class ACPToolAdapter:
     """ACP 工具适配器
 
@@ -98,14 +99,11 @@ class ACPToolAdapter:
             "description": tool.description,
             "kind": to_tool_kind(tool.name).value,
             "input_schema": tool.input_schema.model_json_schema(),
-            "permission_required": tool.permission_required
+            "permission_required": tool.permission_required,
         }
 
     @staticmethod
-    def to_acp_tool_call(
-        tool_name: str,
-        arguments: Dict[str, Any]
-    ) -> Dict[str, Any]:
+    def to_acp_tool_call(tool_name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
         """转换为 ACP 工具调用格式
 
         【技术点】工具调用封装
@@ -126,18 +124,11 @@ class ACPToolAdapter:
             >>> print(call["tool"])  # "read"
             >>> print(call["kind"])  # "read"
         """
-        return {
-            "tool": tool_name,
-            "kind": to_tool_kind(tool_name).value,
-            "arguments": arguments
-        }
+        return {"tool": tool_name, "kind": to_tool_kind(tool_name).value, "arguments": arguments}
 
     @staticmethod
     def to_acp_tool_result(
-        tool_name: str,
-        result: Any,
-        success: bool = True,
-        error: Any = None
+        tool_name: str, result: Any, success: bool = True, error: Any = None
     ) -> Dict[str, Any]:
         """转换为 ACP 工具结果格式
 
@@ -167,13 +158,14 @@ class ACPToolAdapter:
             "kind": to_tool_kind(tool_name).value,
             "result": result,
             "success": success,
-            "error": error
+            "error": error,
         }
 
 
 # ============================================================
 # ACP 工具列表生成器 (Tool List Generator)
 # ============================================================
+
 
 def get_acp_tools() -> List[Dict[str, Any]]:
     """获取所有工具的 ACP 格式列表

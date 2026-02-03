@@ -46,6 +46,7 @@ logger = logging.getLogger(__name__)
 # 子代理类型 (SubAgent Types)
 # ============================================================
 
+
 class SubAgentType(str, Enum):
     """子代理类型枚举
 
@@ -55,6 +56,7 @@ class SubAgentType(str, Enum):
         - plan: 规划和分析
         - debug: 调试和错误分析
     """
+
     EXPLORE = "explore"
     GENERAL = "general"
     PLAN = "plan"
@@ -64,6 +66,7 @@ class SubAgentType(str, Enum):
 # ============================================================
 # Task 工具输入/输出模型 (Task Tool Models)
 # ============================================================
+
 
 class TaskInput(BaseModel):
     """Task 工具输入
@@ -76,22 +79,11 @@ class TaskInput(BaseModel):
         description: 简短描述（用于日志）
         max_turns: 最大轮数限制（可选）
     """
-    subagent_type: SubAgentType = Field(
-        ...,
-        description="子代理类型 (explore/general/plan/debug)"
-    )
-    prompt: str = Field(
-        ...,
-        description="任务描述"
-    )
-    description: str = Field(
-        ...,
-        description="简短描述"
-    )
-    max_turns: Optional[int] = Field(
-        default=None,
-        description="最大轮数限制"
-    )
+
+    subagent_type: SubAgentType = Field(..., description="子代理类型 (explore/general/plan/debug)")
+    prompt: str = Field(..., description="任务描述")
+    description: str = Field(..., description="简短描述")
+    max_turns: Optional[int] = Field(default=None, description="最大轮数限制")
 
 
 class TaskOutput(BaseModel):
@@ -104,18 +96,10 @@ class TaskOutput(BaseModel):
         result: 执行结果
         status: 执行状态
     """
-    agent_id: str = Field(
-        ...,
-        description="子代理 ID"
-    )
-    result: str = Field(
-        ...,
-        description="执行结果"
-    )
-    status: str = Field(
-        ...,
-        description="状态: success/error/timeout"
-    )
+
+    agent_id: str = Field(..., description="子代理 ID")
+    result: str = Field(..., description="执行结果")
+    status: str = Field(..., description="状态: success/error/timeout")
 
 
 # ============================================================
@@ -129,6 +113,7 @@ logger = logging.getLogger(__name__)
 # 子代理类型 (SubAgent Types)
 # ============================================================
 
+
 class SubAgentType(str, Enum):
     """子代理类型枚举
 
@@ -138,6 +123,7 @@ class SubAgentType(str, Enum):
         - plan: 规划和分析
         - debug: 调试和错误分析
     """
+
     EXPLORE = "explore"
     GENERAL = "general"
     PLAN = "plan"
@@ -147,6 +133,7 @@ class SubAgentType(str, Enum):
 # ============================================================
 # Task 工具输入/输出模型 (Task Tool Models)
 # ============================================================
+
 
 class TaskInput(BaseModel):
     """Task 工具输入
@@ -159,22 +146,11 @@ class TaskInput(BaseModel):
         description: 简短描述（用于日志）
         max_turns: 最大轮数限制（可选）
     """
-    subagent_type: SubAgentType = Field(
-        ...,
-        description="子代理类型 (explore/general/plan/debug)"
-    )
-    prompt: str = Field(
-        ...,
-        description="任务描述"
-    )
-    description: str = Field(
-        ...,
-        description="简短描述"
-    )
-    max_turns: Optional[int] = Field(
-        default=None,
-        description="最大轮数限制"
-    )
+
+    subagent_type: SubAgentType = Field(..., description="子代理类型 (explore/general/plan/debug)")
+    prompt: str = Field(..., description="任务描述")
+    description: str = Field(..., description="简短描述")
+    max_turns: Optional[int] = Field(default=None, description="最大轮数限制")
 
 
 class TaskOutput(BaseModel):
@@ -187,23 +163,16 @@ class TaskOutput(BaseModel):
         result: 执行结果
         status: 执行状态
     """
-    agent_id: str = Field(
-        ...,
-        description="子代理 ID"
-    )
-    result: str = Field(
-        ...,
-        description="执行结果"
-    )
-    status: str = Field(
-        ...,
-        description="状态: success/error/timeout"
-    )
+
+    agent_id: str = Field(..., description="子代理 ID")
+    result: str = Field(..., description="执行结果")
+    status: str = Field(..., description="状态: success/error/timeout")
 
 
 # ============================================================
 # 子代理工厂 (SubAgentFactory)
 # ============================================================
+
 
 class SubAgentFactory:
     """子代理工厂
@@ -219,12 +188,7 @@ class SubAgentFactory:
         >>> subagent = factory.create("explore", parent_state)
     """
 
-    async def create(
-        self,
-        subagent_type: str,
-        parent_session_id: str,
-        prompt: str
-    ) -> str:
+    async def create(self, subagent_type: str, parent_session_id: str, prompt: str) -> str:
         """创建子代理
 
         【执行流程】
@@ -262,8 +226,7 @@ class SubAgentFactory:
         valid_types = ["explore", "general", "plan", "debug"]
         if subagent_type not in valid_types:
             raise ValueError(
-                f"无效的子代理类型: {subagent_type}. "
-                f"支持的类型: {', '.join(valid_types)}"
+                f"无效的子代理类型: {subagent_type}. " f"支持的类型: {', '.join(valid_types)}"
             )
 
         # 获取父会话
@@ -275,8 +238,7 @@ class SubAgentFactory:
 
         # 创建子会话
         sub_session = session_manager.create_session(
-            project_path=parent_session.project_path,
-            agent_name=subagent_type
+            project_path=parent_session.project_path, agent_name=subagent_type
         )
 
         logger.info(
@@ -287,12 +249,7 @@ class SubAgentFactory:
 
         return sub_session.id
 
-    async def execute(
-        self,
-        subagent_type: str,
-        parent_session_id: str,
-        prompt: str
-    ) -> TaskOutput:
+    async def execute(self, subagent_type: str, parent_session_id: str, prompt: str) -> TaskOutput:
         """创建并执行子代理
 
         【便捷方法】组合 create 和 execute 操作
@@ -308,11 +265,7 @@ class SubAgentFactory:
         sub_session_id = None
         try:
             # 创建子会话
-            sub_session_id = await self.create(
-                subagent_type,
-                parent_session_id,
-                prompt
-            )
+            sub_session_id = await self.create(subagent_type, parent_session_id, prompt)
 
             # 创建子代理
             agent = AgentFactory().create(subagent_type)
@@ -323,19 +276,11 @@ class SubAgentFactory:
                 if chunk.type == "text":
                     full_result += chunk.content
 
-            return TaskOutput(
-                agent_id=sub_session_id,
-                result=full_result,
-                status="success"
-            )
+            return TaskOutput(agent_id=sub_session_id, result=full_result, status="success")
 
         except Exception as e:
             logger.error(f"子代理执行失败: {e}")
-            return TaskOutput(
-                agent_id=sub_session_id or "",
-                result=str(e),
-                status="error"
-            )
+            return TaskOutput(agent_id=sub_session_id or "", result=str(e), status="error")
 
 
 # ============================================================
@@ -373,11 +318,7 @@ class TaskTool(Tool):
     input_schema = TaskInput
     permission_required = False
 
-    async def execute(
-        self,
-        input: TaskInput,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: TaskInput, context: ToolContext) -> ToolOutput:
         """执行 Task 工具
 
         Args:
@@ -389,11 +330,7 @@ class TaskTool(Tool):
         """
         factory = SubAgentFactory()
 
-        result = await factory.execute(
-            input.subagent_type.value,
-            context.session_id,
-            input.prompt
-        )
+        result = await factory.execute(input.subagent_type.value, context.session_id, input.prompt)
 
         # 格式化结果
         output_text = f"""子代理执行完成:
@@ -408,7 +345,7 @@ class TaskTool(Tool):
         return ToolOutput(
             success=result.status == "success",
             data=output_text,
-            error=None if result.status == "success" else result.result
+            error=None if result.status == "success" else result.result,
         )
 
 

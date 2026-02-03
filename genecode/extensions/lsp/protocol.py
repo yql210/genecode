@@ -82,6 +82,7 @@ from typing import Any, Dict, List, Optional, Union
 # LSP 方法常量 (LSP Method Constants)
 # ============================================================
 
+
 class LSPMethod:
     """LSP 方法常量
 
@@ -150,6 +151,7 @@ class LSPMethod:
 # LSP 错误码 (LSP Error Codes)
 # ============================================================
 
+
 class LSPErrorCodes(IntEnum):
     """LSP 错误码
 
@@ -191,6 +193,7 @@ class LSPErrorCodes(IntEnum):
 # LSP 消息类型 (LSP Message Types)
 # ============================================================
 
+
 @dataclass
 class LSPRequest:
     """LSP 请求消息
@@ -213,11 +216,7 @@ class LSPRequest:
 
     def to_dict(self) -> Dict[str, Any]:
         """转换为字典格式"""
-        result = {
-            "jsonrpc": self.jsonrpc,
-            "id": self.id,
-            "method": self.method
-        }
+        result = {"jsonrpc": self.jsonrpc, "id": self.id, "method": self.method}
         if self.params is not None:
             result["params"] = self.params
         return result
@@ -247,10 +246,7 @@ class LSPNotification:
 
     def to_dict(self) -> Dict[str, Any]:
         """转换为字典格式"""
-        result = {
-            "jsonrpc": self.jsonrpc,
-            "method": self.method
-        }
+        result = {"jsonrpc": self.jsonrpc, "method": self.method}
         if self.params is not None:
             result["params"] = self.params
         return result
@@ -282,11 +278,7 @@ class LSPResponse:
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "LSPResponse":
         """从字典创建响应对象"""
-        return cls(
-            id=data["id"],
-            result=data.get("result"),
-            error=data.get("error")
-        )
+        return cls(id=data["id"], result=data.get("result"), error=data.get("error"))
 
     def is_success(self) -> bool:
         """检查响应是否成功"""
@@ -300,6 +292,7 @@ class LSPResponse:
 # ============================================================
 # LSP 诊断类型 (LSP Diagnostic Types)
 # ============================================================
+
 
 class DiagnosticSeverity(IntEnum):
     """诊断严重程度
@@ -318,6 +311,7 @@ class DiagnosticSeverity(IntEnum):
 # ============================================================
 # LSP 位置类型 (LSP Position Types)
 # ============================================================
+
 
 @dataclass
 class Position:
@@ -351,10 +345,7 @@ class Range:
     end: Position
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
-            "start": self.start.to_dict(),
-            "end": self.end.to_dict()
-        }
+        return {"start": self.start.to_dict(), "end": self.end.to_dict()}
 
 
 @dataclass
@@ -368,15 +359,13 @@ class Location:
     range: Range
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
-            "uri": self.uri,
-            "range": self.range.to_dict()
-        }
+        return {"uri": self.uri, "range": self.range.to_dict()}
 
 
 # ============================================================
 # LSP 工具函数 (LSP Utility Functions)
 # ============================================================
+
 
 def encode_lsp_message(message: Union[LSPRequest, LSPNotification]) -> bytes:
     """编码 LSP 消息为传输格式
@@ -414,9 +403,9 @@ def encode_lsp_message(message: Union[LSPRequest, LSPNotification]) -> bytes:
         >>> # 输出: b'Content-Length: 123\\r\\n\\r\\n{"jsonrpc":"2.0",...}'
     """
     json_str = message.to_json()
-    content_length = len(json_str.encode('utf-8'))
+    content_length = len(json_str.encode("utf-8"))
     header = f"Content-Length: {content_length}\r\n\r\n"
-    return (header + json_str).encode('utf-8')
+    return (header + json_str).encode("utf-8")
 
 
 def decode_lsp_message(data: bytes) -> List[Dict[str, Any]]:
@@ -455,20 +444,20 @@ def decode_lsp_message(data: bytes) -> List[Dict[str, Any]]:
         True
     """
     messages = []
-    remaining = data.decode('utf-8', errors='ignore')
+    remaining = data.decode("utf-8", errors="ignore")
 
     while remaining:
         # 查找消息头和体的分隔符
-        header_end = remaining.find('\r\n\r\n')
+        header_end = remaining.find("\r\n\r\n")
         if header_end == -1:
             break
 
         # 提取并解析消息头
         header = remaining[:header_end]
         content_length = None
-        for line in header.split('\r\n'):
-            if line.startswith('Content-Length:'):
-                content_length = int(line.split(':')[1].strip())
+        for line in header.split("\r\n"):
+            if line.startswith("Content-Length:"):
+                content_length = int(line.split(":")[1].strip())
                 break
 
         if content_length is None:

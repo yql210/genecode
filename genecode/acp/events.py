@@ -81,6 +81,7 @@ logger = logging.getLogger(__name__)
 # 事件映射表 (Event Mapping Table)
 # ============================================================
 
+
 class EventMapping:
     """事件映射配置
 
@@ -94,7 +95,7 @@ class EventMapping:
     def __init__(
         self,
         acp_event_type: ACPEventType,
-        transformer: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None
+        transformer: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
     ):
         """初始化事件映射
 
@@ -118,11 +119,10 @@ ACP_EVENT_MAPPINGS: Dict[str, EventMapping] = {
             "data": {
                 "session_id": payload.get("session_id"),
                 "permission": payload.get("permission"),
-                "patterns": payload.get("patterns", [])
-            }
-        }
+                "patterns": payload.get("patterns", []),
+            },
+        },
     ),
-
     # 消息相关
     "message.delta": EventMapping(
         ACPEventType.MESSAGE_DELTA,
@@ -131,44 +131,32 @@ ACP_EVENT_MAPPINGS: Dict[str, EventMapping] = {
             "data": {
                 "session_id": payload.get("session_id"),
                 "message_id": payload.get("message_id"),
-                "chunk": payload.get("chunk", "")
-            }
-        }
+                "chunk": payload.get("chunk", ""),
+            },
+        },
     ),
-
     "message.done": EventMapping(
         ACPEventType.MESSAGE_DONE,
         lambda payload: {
             "type": "message.done",
             "data": {
                 "session_id": payload.get("session_id"),
-                "message_id": payload.get("message_id")
-            }
-        }
+                "message_id": payload.get("message_id"),
+            },
+        },
     ),
-
     # 会话相关
     "session.created": EventMapping(
         ACPEventType.SESSION_CREATED,
         lambda payload: {
             "type": "session.created",
-            "data": {
-                "session_id": payload.get("id"),
-                "state": payload
-            }
-        }
+            "data": {"session_id": payload.get("id"), "state": payload},
+        },
     ),
-
     "session.loaded": EventMapping(
         ACPEventType.SESSION_LOADED,
-        lambda payload: {
-            "type": "session.loaded",
-            "data": {
-                "session_id": payload.get("id")
-            }
-        }
+        lambda payload: {"type": "session.loaded", "data": {"session_id": payload.get("id")}},
     ),
-
     # 工具相关
     "tool.call": EventMapping(
         ACPEventType.TOOL_CALL,
@@ -177,11 +165,10 @@ ACP_EVENT_MAPPINGS: Dict[str, EventMapping] = {
             "data": {
                 "session_id": payload.get("session_id"),
                 "tool": payload.get("tool"),
-                "arguments": payload.get("arguments")
-            }
-        }
+                "arguments": payload.get("arguments"),
+            },
+        },
     ),
-
     "tool.result": EventMapping(
         ACPEventType.TOOL_RESULT,
         lambda payload: {
@@ -190,9 +177,9 @@ ACP_EVENT_MAPPINGS: Dict[str, EventMapping] = {
                 "session_id": payload.get("session_id"),
                 "tool": payload.get("tool"),
                 "result": payload.get("result"),
-                "success": payload.get("success", True)
-            }
-        }
+                "success": payload.get("success", True),
+            },
+        },
     ),
 }
 
@@ -200,6 +187,7 @@ ACP_EVENT_MAPPINGS: Dict[str, EventMapping] = {
 # ============================================================
 # WebSocket 管理器接口 (WebSocket Manager Interface)
 # ============================================================
+
 
 class WebSocketManager(ABC):
     """WebSocket 管理器抽象接口
@@ -217,11 +205,7 @@ class WebSocketManager(ABC):
         pass
 
     @abstractmethod
-    async def send_to_session(
-        self,
-        session_id: str,
-        event: Dict[str, Any]
-    ) -> None:
+    async def send_to_session(self, session_id: str, event: Dict[str, Any]) -> None:
         """发送事件到特定会话
 
         Args:
@@ -234,6 +218,7 @@ class WebSocketManager(ABC):
 # ============================================================
 # ACP 事件发布器 (Event Publisher)
 # ============================================================
+
 
 class ACPEventPublisher:
     """ACP 事件发布器
@@ -254,10 +239,7 @@ class ACPEventPublisher:
         self._ws_manager = ws_manager
 
     async def publish_permission_asked(
-        self,
-        session_id: str,
-        permission: str,
-        patterns: list
+        self, session_id: str, permission: str, patterns: list
     ) -> None:
         """发布权限请求事件
 
@@ -281,20 +263,11 @@ class ACPEventPublisher:
         """
         event = {
             "type": ACPEventType.PERMISSION_ASKED,
-            "data": {
-                "session_id": session_id,
-                "permission": permission,
-                "patterns": patterns
-            }
+            "data": {"session_id": session_id, "permission": permission, "patterns": patterns},
         }
         await self._ws_manager.broadcast(event)
 
-    async def publish_message_delta(
-        self,
-        session_id: str,
-        message_id: str,
-        chunk: str
-    ) -> None:
+    async def publish_message_delta(self, session_id: str, message_id: str, chunk: str) -> None:
         """发布消息增量事件
 
         【技术点】流式事件推送
@@ -317,19 +290,12 @@ class ACPEventPublisher:
         """
         event = {
             "type": ACPEventType.MESSAGE_DELTA,
-            "data": {
-                "session_id": session_id,
-                "message_id": message_id,
-                "chunk": chunk
-            }
+            "data": {"session_id": session_id, "message_id": message_id, "chunk": chunk},
         }
         await self._ws_manager.send_to_session(session_id, event)
 
     async def publish_tool_call(
-        self,
-        session_id: str,
-        tool: str,
-        arguments: Dict[str, Any]
+        self, session_id: str, tool: str, arguments: Dict[str, Any]
     ) -> None:
         """发布工具调用事件
 
@@ -353,10 +319,6 @@ class ACPEventPublisher:
         """
         event = {
             "type": ACPEventType.TOOL_CALL,
-            "data": {
-                "session_id": session_id,
-                "tool": tool,
-                "arguments": arguments
-            }
+            "data": {"session_id": session_id, "tool": tool, "arguments": arguments},
         }
         await self._ws_manager.send_to_session(session_id, event)

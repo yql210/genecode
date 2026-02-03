@@ -45,11 +45,13 @@ logger = logging.getLogger(__name__)
 # 异常定义 (Exceptions)
 # ============================================================
 
+
 class ACPSessionNotFoundError(Exception):
     """ACP 会话未找到异常
 
     【用途】当请求的会话不存在时抛出
     """
+
     def __init__(self, session_id: str):
         self.session_id = session_id
         super().__init__(f"ACP 会话未找到: {session_id}")
@@ -58,6 +60,7 @@ class ACPSessionNotFoundError(Exception):
 # ============================================================
 # ACP 会话装饰器 (Session Decorator)
 # ============================================================
+
 
 class ACPSession:
     """ACP 会话装饰器
@@ -149,13 +152,14 @@ class ACPSession:
             mcp_servers=[s.model_dump() for s in self._mcp_servers],
             created_at=self._session.created_at,
             model=self._model.model_dump() if self._model else None,
-            mode_id=self._mode_id
+            mode_id=self._mode_id,
         )
 
 
 # ============================================================
 # ACP 会话管理器 (Session Manager)
 # ============================================================
+
 
 class ACPSessionManager:
     """ACP 会话管理器
@@ -175,10 +179,7 @@ class ACPSessionManager:
         self._session_manager = get_session_manager()
         self._acp_sessions: Dict[str, ACPSession] = {}
 
-    async def create_session(
-        self,
-        request: NewSessionRequest
-    ) -> NewSessionRequest:
+    async def create_session(self, request: NewSessionRequest) -> NewSessionRequest:
         """创建新的 ACP 会话
 
         Args:
@@ -191,8 +192,7 @@ class ACPSessionManager:
 
         # Step 1: 创建基础会话
         session = self._session_manager.create_session(
-            project_path=request.cwd,
-            agent_name="default"
+            project_path=request.cwd, agent_name="default"
         )
 
         # Step 2: 创建 ACP 装饰器
@@ -212,15 +212,9 @@ class ACPSessionManager:
         )
 
         # Step 5: 返回响应
-        return NewSessionResponse(
-            session_id=session.id,
-            state=acp_session.to_acp_state()
-        )
+        return NewSessionResponse(session_id=session.id, state=acp_session.to_acp_state())
 
-    async def load_session(
-        self,
-        request: LoadSessionRequest
-    ) -> LoadSessionRequest:
+    async def load_session(self, request: LoadSessionRequest) -> LoadSessionRequest:
         """加载已有的 ACP 会话
 
         Args:
@@ -250,11 +244,7 @@ class ACPSessionManager:
 
         return LoadSessionResponse(session=acp_session.to_acp_state())
 
-    async def set_model(
-        self,
-        session_id: str,
-        model: ModelConfig
-    ) -> None:
+    async def set_model(self, session_id: str, model: ModelConfig) -> None:
         """设置会话模型
 
         Args:
@@ -272,11 +262,7 @@ class ACPSessionManager:
             f"provider={model.provider}, model={model.model}"
         )
 
-    async def set_mode(
-        self,
-        session_id: str,
-        mode_id: str
-    ) -> None:
+    async def set_mode(self, session_id: str, mode_id: str) -> None:
         """设置会话模式
 
         Args:

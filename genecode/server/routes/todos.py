@@ -38,8 +38,10 @@ router = APIRouter()
 # 请求/响应模型 (Request/Response Models)
 # ============================================================
 
+
 class CreateTaskRequest(BaseModel):
     """创建任务请求"""
+
     subject: str = Field(..., description="任务标题")
     description: str = Field(..., description="详细描述")
     active_form: str = Field(..., description="进行中状态文本")
@@ -49,12 +51,14 @@ class CreateTaskRequest(BaseModel):
 
 class UpdateTaskRequest(BaseModel):
     """更新任务请求"""
+
     status: Optional[str] = Field(default=None, description="新状态")
     owner: Optional[str] = Field(default=None, description="新所有者")
 
 
 class TaskResponse(BaseModel):
     """任务响应"""
+
     id: str
     subject: str
     description: str
@@ -79,13 +83,14 @@ class TaskResponse(BaseModel):
             blocks=task.blocks,
             blocked_by=task.blocked_by,
             created_at=task.created_at,
-            updated_at=task.updated_at
+            updated_at=task.updated_at,
         )
 
 
 # ============================================================
 # API 端点 (API Endpoints)
 # ============================================================
+
 
 @router.get("/{session_id}/todos", response_model=List[TaskResponse])
 async def list_tasks(session_id: str, status: Optional[str] = None) -> List[TaskResponse]:
@@ -106,7 +111,9 @@ async def list_tasks(session_id: str, status: Optional[str] = None) -> List[Task
     return [TaskResponse.from_task(t) for t in tasks]
 
 
-@router.post("/{session_id}/todos", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{session_id}/todos", response_model=TaskResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_task(session_id: str, request: CreateTaskRequest) -> TaskResponse:
     """创建任务
 
@@ -126,8 +133,7 @@ async def create_task(session_id: str, request: CreateTaskRequest) -> TaskRespon
     session_manager = get_session_manager()
     if not session_manager.session_exists(session_id):
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"会话不存在: {session_id}"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"会话不存在: {session_id}"
         )
 
     manager = get_todo_manager()
@@ -137,7 +143,7 @@ async def create_task(session_id: str, request: CreateTaskRequest) -> TaskRespon
         request.description,
         request.active_form,
         request.blocks,
-        request.blocked_by
+        request.blocked_by,
     )
 
     return TaskResponse.from_task(task)
@@ -163,10 +169,7 @@ async def get_task(session_id: str, task_id: str) -> TaskResponse:
     task = manager.get_task(session_id, task_id)
 
     if not task:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"任务不存在: {task_id}"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"任务不存在: {task_id}")
 
     return TaskResponse.from_task(task)
 
@@ -191,26 +194,17 @@ async def update_task(session_id: str, task_id: str, request: UpdateTaskRequest)
     manager = get_todo_manager()
 
     try:
-        task = await manager.update(
-            session_id,
-            task_id,
-            status=request.status,
-            owner=request.owner
-        )
+        task = await manager.update(session_id, task_id, status=request.status, owner=request.owner)
 
         if not task:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"任务不存在: {task_id}"
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"任务不存在: {task_id}"
             )
 
         return TaskResponse.from_task(task)
 
     except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
 @router.delete("/{session_id}/todos/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -230,7 +224,4 @@ async def delete_task(session_id: str, task_id: str) -> None:
     result = manager.delete(session_id, task_id)
 
     if not result:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"任务不存在: {task_id}"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"任务不存在: {task_id}")

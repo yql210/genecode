@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 # 应用生命周期管理 (Lifespan Management)
 # ============================================================
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期管理
@@ -72,6 +73,7 @@ async def lifespan(app: FastAPI):
 # ============================================================
 # 应用工厂 (App Factory)
 # ============================================================
+
 
 def create_app() -> FastAPI:
     """创建 FastAPI 应用
@@ -141,24 +143,13 @@ def _register_routes(app: FastAPI) -> None:
         app: FastAPI 应用
     """
     # 会话管理路由
-    app.include_router(
-        sessions.router,
-        prefix="/api/sessions",
-        tags=["sessions"]
-    )
+    app.include_router(sessions.router, prefix="/api/sessions", tags=["sessions"])
 
     # 任务管理路由 (嵌套在会话路由下)
-    app.include_router(
-        todos.router,
-        prefix="/api/sessions",
-        tags=["todos"]
-    )
+    app.include_router(todos.router, prefix="/api/sessions", tags=["todos"])
 
     # ACP 协议路由
-    app.include_router(
-        acp.router,
-        tags=["acp"]
-    )
+    app.include_router(acp.router, tags=["acp"])
 
 
 def _register_websocket(app: FastAPI) -> None:
@@ -173,10 +164,7 @@ def _register_websocket(app: FastAPI) -> None:
     from fastapi import WebSocket
 
     @app.websocket("/ws/{session_id}")
-    async def websocket_route(
-        websocket: WebSocket,
-        session_id: str
-    ):
+    async def websocket_route(websocket: WebSocket, session_id: str):
         """WebSocket 端点
 
         【用途】实时消息流和工具调用通知
@@ -199,7 +187,7 @@ def _register_websocket(app: FastAPI) -> None:
             "name": "GeneCode API",
             "version": "0.2.0",
             "description": "企业级 AI 编程代理平台",
-            "docs": "/docs"
+            "docs": "/docs",
         }
 
     @app.get("/health")
@@ -224,6 +212,7 @@ app = create_app()
 # 主入口 (Main Entry Point)
 # ============================================================
 
+
 def main():
     """主入口函数
 
@@ -238,13 +227,7 @@ def main():
     host = getattr(config, "server_host", "0.0.0.0")
     port = getattr(config, "server_port", 8000)
 
-    uvicorn.run(
-        "genecode.server.main:app",
-        host=host,
-        port=port,
-        reload=True,
-        log_level="info"
-    )
+    uvicorn.run("genecode.server.main:app", host=host, port=port, reload=True, log_level="info")
 
 
 if __name__ == "__main__":

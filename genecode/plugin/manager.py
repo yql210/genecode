@@ -81,7 +81,7 @@ if TYPE_CHECKING:
 # 全局插件管理器实例
 # ============================================================
 
-_plugin_manager: Optional['PluginManager'] = None
+_plugin_manager: Optional["PluginManager"] = None
 """全局插件管理器实例
 
 【技术点】模块级单例
@@ -94,6 +94,7 @@ _plugin_manager: Optional['PluginManager'] = None
 # ============================================================
 # 插件管理器类
 # ============================================================
+
 
 class PluginManager:
     """插件管理器
@@ -183,10 +184,10 @@ class PluginManager:
         self.plugins: List[Plugin] = []
         """已加载的插件列表"""
 
-        self.hooks: List['PluginHooks'] = []
+        self.hooks: List["PluginHooks"] = []
         """已注册的钩子列表"""
 
-        self.tools: Dict[str, 'Tool'] = {}
+        self.tools: Dict[str, "Tool"] = {}
         """已注册的工具字典
 
         【格式】
@@ -250,14 +251,10 @@ class PluginManager:
         # 默认空上下文
         return PluginContext(
             client=GeneCodeClient(),
-            project=ProjectInfo(
-                name="",
-                path="",
-                description=None
-            ),
+            project=ProjectInfo(name="", path="", description=None),
             directory="",
             worktree="",
-            server_url=""
+            server_url="",
         )
 
     # ============================================================
@@ -365,10 +362,7 @@ class PluginManager:
 
         # 动态加载插件模块
         try:
-            spec = importlib.util.spec_from_file_location(
-                plugin_path.stem,
-                plugin_path
-            )
+            spec = importlib.util.spec_from_file_location(plugin_path.stem, plugin_path)
             if spec is None or spec.loader is None:
                 print(f"无法创建模块规范: {plugin_path}")
                 return None
@@ -385,9 +379,7 @@ class PluginManager:
             for attr_name in dir(module):
                 attr = getattr(module, attr_name)
                 # 检查是否是 Plugin 的子类，且不是 Plugin 本身
-                if (isinstance(attr, type) and
-                    issubclass(attr, Plugin) and
-                    attr != Plugin):
+                if isinstance(attr, type) and issubclass(attr, Plugin) and attr != Plugin:
                     plugin_instance = attr()
                     print(f"已加载插件: {plugin_instance.name} v{plugin_instance.version}")
                     return plugin_instance
@@ -459,12 +451,7 @@ class PluginManager:
     # 钩子触发
     # ============================================================
 
-    async def trigger_hook(
-        self,
-        hook_name: str,
-        *args: Any,
-        **kwargs: Any
-    ) -> None:
+    async def trigger_hook(self, hook_name: str, *args: Any, **kwargs: Any) -> None:
         """触发所有插件的钩子
 
         【功能说明】
@@ -511,7 +498,7 @@ class PluginManager:
     # 工具获取
     # ============================================================
 
-    def get_tools(self) -> Dict[str, 'Tool']:
+    def get_tools(self) -> Dict[str, "Tool"]:
         """获取所有注册的工具
 
         【功能说明】
@@ -570,6 +557,7 @@ class PluginManager:
 # ============================================================
 # 全局插件管理器访问函数
 # ============================================================
+
 
 def get_plugin_manager() -> PluginManager:
     """获取全局插件管理器实例

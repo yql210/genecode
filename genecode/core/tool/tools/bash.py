@@ -40,6 +40,7 @@ from ..parser import BashCommandParser, AccessPatternExtractor, AccessInfo
 # 输入模型 (Input Model)
 # ============================================================
 
+
 class BashInput(BaseModel):
     """Bash 工具的输入
 
@@ -57,24 +58,15 @@ class BashInput(BaseModel):
         >>> input = BashInput(command="git status", timeout=30)
     """
 
-    command: str = Field(
-        ...,
-        description="要执行的 Shell 命令"
-    )
-    timeout: int = Field(
-        default=120,
-        ge=0,
-        description="超时时间（秒）"
-    )
-    workdir: str = Field(
-        default="",
-        description="工作目录（可选，默认使用当前目录）"
-    )
+    command: str = Field(..., description="要执行的 Shell 命令")
+    timeout: int = Field(default=120, ge=0, description="超时时间（秒）")
+    workdir: str = Field(default="", description="工作目录（可选，默认使用当前目录）")
 
 
 # ============================================================
 # Bash 执行工具 (Bash Tool)
 # ============================================================
+
 
 @register_tool
 class BashTool(Tool):
@@ -147,16 +139,11 @@ class BashTool(Tool):
         Returns:
             AccessPatternExtractor 实例
         """
-        if self.extractor is None or \
-           self.extractor.project_root != project_root:
+        if self.extractor is None or self.extractor.project_root != project_root:
             self.extractor = AccessPatternExtractor(project_root)
         return self.extractor
 
-    async def execute(
-        self,
-        input: BashInput,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: BashInput, context: ToolContext) -> ToolOutput:
         """执行 Bash 命令
 
         【执行流程】
@@ -211,52 +198,50 @@ class BashTool(Tool):
 
             # Step 4: 目录权限检查（外部目录访问）
             if access_info.directories:
-                await context.ask({
-                    "permission": "external_directory",
-                    "patterns": access_info.directories,
-                    "always": [
-                        str(d).rstrip("/") + "/*"
-                        for d in access_info.directories
-                    ],
-                    "metadata": {
-                        "command": input.command,
-                        "cwd": cwd,
+                await context.ask(
+                    {
+                        "permission": "external_directory",
+                        "patterns": access_info.directories,
+                        "always": [str(d).rstrip("/") + "/*" for d in access_info.directories],
+                        "metadata": {
+                            "command": input.command,
+                            "cwd": cwd,
+                        },
                     }
-                })
+                )
 
             # Step 5: Bash 命令权限检查
             if access_info.patterns:
-                await context.ask({
-                    "permission": "bash",
-                    "patterns": access_info.patterns,
-                    "always": access_info.always,
-                    "metadata": {
-                        "command": input.command,
-                        "cwd": cwd,
+                await context.ask(
+                    {
+                        "permission": "bash",
+                        "patterns": access_info.patterns,
+                        "always": access_info.always,
+                        "metadata": {
+                            "command": input.command,
+                            "cwd": cwd,
+                        },
                     }
-                })
+                )
 
             # Step 6: 创建子进程
             process = await asyncio.create_subprocess_shell(
                 input.command,
                 cwd=cwd,
                 stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
+                stderr=asyncio.subprocess.PIPE,
             )
 
             # Step 7: 等待完成（带超时）
             try:
                 stdout, stderr = await asyncio.wait_for(
-                    process.communicate(),
-                    timeout=input.timeout
+                    process.communicate(), timeout=input.timeout
                 )
             except asyncio.TimeoutError:
                 # 超时，杀死进程
                 process.kill()
                 await process.wait()
-                return ToolOutput.error_result(
-                    f"命令超时（超过 {input.timeout} 秒）"
-                )
+                return ToolOutput.error_result(f"命令超时（超过 {input.timeout} 秒）")
 
             # Step 8: 处理结果
             stdout_str = stdout.decode("utf-8", errors="replace")
@@ -265,47 +250,33 @@ class BashTool(Tool):
             if process.returncode == 0:
                 # 成功
                 return ToolOutput.success_result(
-                    stdout_str,
-                    exit_code=0,
-                    command=input.command,
-                    has_stderr=bool(stderr_str)
+                    stdout_str, exit_code=0, command=input.command, has_stderr=bool(stderr_str)
                 )
             else:
                 # 失败，返回 stderr
                 error_msg = stderr_str if stderr_str else f"命令返回错误代码: {process.returncode}"
                 return ToolOutput.error_result(
-                    error_msg,
-                    exit_code=process.returncode,
-                    stdout=stdout_str
+                    error_msg, exit_code=process.returncode, stdout=stdout_str
                 )
 
         except FileNotFoundError:
-            return ToolOutput.error_result(
-                f"工作目录不存在: {input.workdir or context.cwd}"
-            )
+            return ToolOutput.error_result(f"工作目录不存在: {input.workdir or context.cwd}")
         except PermissionError:
-            return ToolOutput.error_result(
-                f"权限不足，无法执行命令"
-            )
+            return ToolOutput.error_result(f"权限不足，无法执行命令")
         except Exception as e:
-            return ToolOutput.error_result(
-                f"执行命令失败: {str(e)}"
-            )
+            return ToolOutput.error_result(f"执行命令失败: {str(e)}")
 
 
 # ============================================================
 # 使用示例
 # ============================================================
 
+
 async def example_usage():
     """使用示例"""
 
     tool = BashTool()
-    context = ToolContext(
-        cwd="/tmp",
-        session_id="test-session",
-        project_path="/tmp"
-    )
+    context = ToolContext(cwd="/tmp", session_id="test-session", project_path="/tmp")
 
     # 设置权限回调（模拟）
     async def mock_ask(request: Dict[str, Any]) -> Any:
@@ -316,10 +287,7 @@ async def example_usage():
     context.set_ask_callback(mock_ask)
 
     # 执行命令
-    result = await tool.execute(
-        BashInput(command="echo 'Hello, GeneCode!'"),
-        context
-    )
+    result = await tool.execute(BashInput(command="echo 'Hello, GeneCode!'"), context)
 
     if result.success:
         print(f"输出: {result.data}")

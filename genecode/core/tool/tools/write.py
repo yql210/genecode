@@ -31,6 +31,7 @@ from .. import Tool, ToolContext, ToolOutput, register_tool
 # 输入模型 (Input Model)
 # ============================================================
 
+
 class WriteInput(BaseModel):
     """写入文件工具的输入
 
@@ -50,23 +51,15 @@ class WriteInput(BaseModel):
         ... )
     """
 
-    file_path: str = Field(
-        ...,
-        description="要写入的文件路径"
-    )
-    content: str = Field(
-        ...,
-        description="要写入的内容"
-    )
-    encoding: str = Field(
-        default="utf-8",
-        description="文件编码"
-    )
+    file_path: str = Field(..., description="要写入的文件路径")
+    content: str = Field(..., description="要写入的内容")
+    encoding: str = Field(default="utf-8", description="文件编码")
 
 
 # ============================================================
 # 写入文件工具 (Write File Tool)
 # ============================================================
+
 
 @register_tool
 class WriteTool(Tool):
@@ -103,11 +96,7 @@ class WriteTool(Tool):
     input_schema = WriteInput
     permission_required = True
 
-    async def execute(
-        self,
-        input: WriteInput,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: WriteInput, context: ToolContext) -> ToolOutput:
         """执行文件写入
 
         【执行流程】
@@ -157,17 +146,13 @@ class WriteTool(Tool):
                 f"已写入 {len(input.content)} 字符",
                 file_path=file_path,
                 bytes_written=len(input.content.encode(input.encoding)),
-                overwritten=existed
+                overwritten=existed,
             )
 
         except PermissionError:
-            return ToolOutput.error_result(
-                f"权限不足，无法写入: {input.file_path}"
-            )
+            return ToolOutput.error_result(f"权限不足，无法写入: {input.file_path}")
         except Exception as e:
-            return ToolOutput.error_result(
-                f"写入文件失败: {str(e)}"
-            )
+            return ToolOutput.error_result(f"写入文件失败: {str(e)}")
 
     def _resolve_path(self, file_path: str, cwd: str) -> str:
         """解析文件路径
@@ -194,23 +179,18 @@ class WriteTool(Tool):
 # 使用示例
 # ============================================================
 
+
 async def example_usage():
     """使用示例"""
 
     tool = WriteTool()
     context = ToolContext(
-        cwd="/tmp/genecode-test",
-        session_id="test-session",
-        project_path="/tmp/genecode-test"
+        cwd="/tmp/genecode-test", session_id="test-session", project_path="/tmp/genecode-test"
     )
 
     # 写入文件
     result = await tool.execute(
-        WriteInput(
-            file_path="test.txt",
-            content="Hello from GeneCode!"
-        ),
-        context
+        WriteInput(file_path="test.txt", content="Hello from GeneCode!"), context
     )
 
     if result.success:
@@ -221,4 +201,5 @@ async def example_usage():
 
 if __name__ == "__main__":
     import asyncio
+
     asyncio.run(example_usage())

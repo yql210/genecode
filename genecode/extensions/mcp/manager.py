@@ -223,12 +223,7 @@ class MCPManager:
 
         return await client.list_tools()
 
-    async def call_tool(
-        self,
-        server_name: str,
-        tool_name: str,
-        arguments: Dict[str, Any]
-    ) -> Any:
+    async def call_tool(self, server_name: str, tool_name: str, arguments: Dict[str, Any]) -> Any:
         """调用外部服务器的工具
 
         Args:
@@ -300,7 +295,7 @@ class MCPManager:
         name: str,
         func: Callable,
         description: str = "",
-        input_schema: Optional[Dict[str, Any]] = None
+        input_schema: Optional[Dict[str, Any]] = None,
     ) -> None:
         """注册服务器工具
 
@@ -380,6 +375,7 @@ class MCPManager:
 # ============================================================
 # 全局函数 (Global Functions)
 # ============================================================
+
 
 def get_mcp_manager() -> MCPManager:
     """获取 MCP 管理器实例

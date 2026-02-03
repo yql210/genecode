@@ -126,11 +126,7 @@ class MCPServer:
         >>> await server.run_stdio()
     """
 
-    def __init__(
-        self,
-        name: str = "genecode",
-        version: str = "0.1.0"
-    ) -> None:
+    def __init__(self, name: str = "genecode", version: str = "0.1.0") -> None:
         """初始化 MCP 服务器
 
         Args:
@@ -148,7 +144,7 @@ class MCPServer:
         name: str,
         func: Callable,
         description: str = "",
-        input_schema: Optional[Dict[str, Any]] = None
+        input_schema: Optional[Dict[str, Any]] = None,
     ) -> None:
         """注册工具
 
@@ -183,16 +179,10 @@ class MCPServer:
         self.tools[name] = {
             "func": func,
             "description": description,
-            "input_schema": input_schema or {
-                "type": "object",
-                "properties": {}
-            }
+            "input_schema": input_schema or {"type": "object", "properties": {}},
         }
 
-    async def handle_message(
-        self,
-        message: Dict[str, Any]
-    ) -> Optional[Dict[str, Any]]:
+    async def handle_message(self, message: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """处理 MCP 请求消息
 
         【执行流程】
@@ -249,38 +239,21 @@ class MCPServer:
                 result = await self._handle_prompts_list(params)
             else:
                 result = None
-                error = {
-                    "code": -32601,
-                    "message": f"Method not found: {method}"
-                }
+                error = {"code": -32601, "message": f"Method not found: {method}"}
 
             if error := locals().get("error"):
-                return {
-                    "jsonrpc": "2.0",
-                    "id": message_id,
-                    "error": error
-                }
+                return {"jsonrpc": "2.0", "id": message_id, "error": error}
 
-            return {
-                "jsonrpc": "2.0",
-                "id": message_id,
-                "result": result
-            }
+            return {"jsonrpc": "2.0", "id": message_id, "result": result}
 
         except Exception as e:
             return {
                 "jsonrpc": "2.0",
                 "id": message_id,
-                "error": {
-                    "code": -32603,
-                    "message": str(e)
-                }
+                "error": {"code": -32603, "message": str(e)},
             }
 
-    async def _handle_initialize(
-        self,
-        params: Dict[str, Any]
-    ) -> Dict[str, Any]:
+    async def _handle_initialize(self, params: Dict[str, Any]) -> Dict[str, Any]:
         """处理 initialize 请求
 
         Args:
@@ -291,21 +264,11 @@ class MCPServer:
         """
         return {
             "protocolVersion": "2024-11-05",
-            "capabilities": {
-                "tools": {},
-                "resources": {},
-                "prompts": {}
-            },
-            "serverInfo": {
-                "name": self.name,
-                "version": self.version
-            }
+            "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
+            "serverInfo": {"name": self.name, "version": self.version},
         }
 
-    async def _handle_tools_list(
-        self,
-        params: Dict[str, Any]
-    ) -> Dict[str, Any]:
+    async def _handle_tools_list(self, params: Dict[str, Any]) -> Dict[str, Any]:
         """处理 tools/list 请求
 
         Args:
@@ -316,18 +279,17 @@ class MCPServer:
         """
         tools = []
         for name, tool_info in self.tools.items():
-            tools.append({
-                "name": name,
-                "description": tool_info["description"],
-                "inputSchema": tool_info["input_schema"]
-            })
+            tools.append(
+                {
+                    "name": name,
+                    "description": tool_info["description"],
+                    "inputSchema": tool_info["input_schema"],
+                }
+            )
 
         return {"tools": tools}
 
-    async def _handle_tools_call(
-        self,
-        params: Dict[str, Any]
-    ) -> Any:
+    async def _handle_tools_call(self, params: Dict[str, Any]) -> Any:
         """处理 tools/call 请求
 
         Args:
@@ -350,19 +312,9 @@ class MCPServer:
         else:
             result = tool_func(arguments)
 
-        return {
-            "content": [
-                {
-                    "type": "text",
-                    "text": json.dumps(result, ensure_ascii=False)
-                }
-            ]
-        }
+        return {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}]}
 
-    async def _handle_resources_list(
-        self,
-        params: Dict[str, Any]
-    ) -> Dict[str, Any]:
+    async def _handle_resources_list(self, params: Dict[str, Any]) -> Dict[str, Any]:
         """处理 resources/list 请求
 
         Args:
@@ -373,10 +325,7 @@ class MCPServer:
         """
         return {"resources": []}
 
-    async def _handle_prompts_list(
-        self,
-        params: Dict[str, Any]
-    ) -> Dict[str, Any]:
+    async def _handle_prompts_list(self, params: Dict[str, Any]) -> Dict[str, Any]:
         """处理 prompts/list 请求
 
         Args:
@@ -387,11 +336,7 @@ class MCPServer:
         """
         return {"prompts": []}
 
-    async def _handle_notification(
-        self,
-        method: str,
-        params: Dict[str, Any]
-    ) -> None:
+    async def _handle_notification(self, method: str, params: Dict[str, Any]) -> None:
         """处理通知消息
 
         Args:
@@ -443,15 +388,15 @@ class MCPServer:
                     header_end = buffer.find(b"\r\n\r\n")
 
                 # 解析 Content-Length
-                header = buffer[:header_end].decode('utf-8', errors='ignore')
+                header = buffer[:header_end].decode("utf-8", errors="ignore")
                 content_length = None
-                for line in header.split('\r\n'):
-                    if line.lower().startswith('content-length:'):
-                        content_length = int(line.split(':', 1)[1].strip())
+                for line in header.split("\r\n"):
+                    if line.lower().startswith("content-length:"):
+                        content_length = int(line.split(":", 1)[1].strip())
                         break
 
                 if content_length is None:
-                    buffer = buffer[header_end + 4:]
+                    buffer = buffer[header_end + 4 :]
                     continue
 
                 # 读取消息体
@@ -468,7 +413,7 @@ class MCPServer:
                 buffer = buffer[body_end:]
 
                 try:
-                    message = json.loads(body.decode('utf-8'))
+                    message = json.loads(body.decode("utf-8"))
                     yield message
                 except json.JSONDecodeError:
                     pass
@@ -476,8 +421,8 @@ class MCPServer:
         async def write_message(message: Dict[str, Any]) -> None:
             """写入消息到 stdout"""
             json_str = json.dumps(message, ensure_ascii=False)
-            json_bytes = json_str.encode('utf-8')
-            full_message = f"Content-Length: {len(json_bytes)}\r\n\r\n".encode('utf-8') + json_bytes
+            json_bytes = json_str.encode("utf-8")
+            full_message = f"Content-Length: {len(json_bytes)}\r\n\r\n".encode("utf-8") + json_bytes
 
             await asyncio.to_thread(sys.stdout.buffer.write, full_message)
             await asyncio.to_thread(sys.stdout.buffer.flush)

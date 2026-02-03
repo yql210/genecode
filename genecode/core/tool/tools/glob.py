@@ -31,6 +31,7 @@ from .. import Tool, ToolContext, ToolOutput, register_tool
 # 输入模型 (Input Model)
 # ============================================================
 
+
 class GlobInput(BaseModel):
     """Glob 工具的输入
 
@@ -45,15 +46,13 @@ class GlobInput(BaseModel):
         >>> input = GlobInput(pattern="src/**/*.ts")
     """
 
-    pattern: str = Field(
-        ...,
-        description="通配符模式，如 *.py 或 **/*.ts"
-    )
+    pattern: str = Field(..., description="通配符模式，如 *.py 或 **/*.ts")
 
 
 # ============================================================
 # Glob 文件匹配工具 (Glob Tool)
 # ============================================================
+
 
 @register_tool
 class GlobTool(Tool):
@@ -85,11 +84,7 @@ class GlobTool(Tool):
     input_schema = GlobInput
     permission_required = True
 
-    async def execute(
-        self,
-        input: GlobInput,
-        context: ToolContext
-    ) -> ToolOutput:
+    async def execute(self, input: GlobInput, context: ToolContext) -> ToolOutput:
         """执行文件匹配
 
         【执行流程】
@@ -124,28 +119,23 @@ class GlobTool(Tool):
             matched_files = list(base_path.glob(input.pattern))
 
             # Step 3: 过滤文件（排除目录）
-            file_paths = [
-                str(f) for f in matched_files if f.is_file()
-            ]
+            file_paths = [str(f) for f in matched_files if f.is_file()]
 
             # Step 4: 排序并返回
             file_paths.sort()
 
             return ToolOutput.success_result(
-                file_paths,
-                pattern=input.pattern,
-                count=len(file_paths)
+                file_paths, pattern=input.pattern, count=len(file_paths)
             )
 
         except Exception as e:
-            return ToolOutput.error_result(
-                f"文件匹配失败: {str(e)}"
-            )
+            return ToolOutput.error_result(f"文件匹配失败: {str(e)}")
 
 
 # ============================================================
 # 使用示例
 # ============================================================
+
 
 async def example_usage():
     """使用示例"""
@@ -154,14 +144,11 @@ async def example_usage():
     context = ToolContext(
         cwd="/home/yuanql/code/jupyter/genecode",
         session_id="test-session",
-        project_path="/home/yuanql/code/jupyter/genecode"
+        project_path="/home/yuanql/code/jupyter/genecode",
     )
 
     # 查找 Python 文件
-    result = await tool.execute(
-        GlobInput(pattern="**/*.py"),
-        context
-    )
+    result = await tool.execute(GlobInput(pattern="**/*.py"), context)
 
     if result.success:
         files = result.data

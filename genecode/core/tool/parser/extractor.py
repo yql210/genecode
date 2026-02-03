@@ -45,6 +45,7 @@ except ImportError:
 # 访问信息数据模型 (Access Info Model)
 # ============================================================
 
+
 class AccessInfo(BaseModel):
     """访问信息
 
@@ -70,22 +71,18 @@ class AccessInfo(BaseModel):
     """
 
     directories: List[str] = Field(
-        default_factory=list,
-        description="访问的目录列表（项目外的目录）"
+        default_factory=list, description="访问的目录列表（项目外的目录）"
     )
-    patterns: List[str] = Field(
-        default_factory=list,
-        description="命令模式列表（用于权限匹配）"
-    )
+    patterns: List[str] = Field(default_factory=list, description="命令模式列表（用于权限匹配）")
     always: List[str] = Field(
-        default_factory=list,
-        description="总是允许的模式列表（更宽泛的模式）"
+        default_factory=list, description="总是允许的模式列表（更宽泛的模式）"
     )
 
 
 # ============================================================
 # 访问模式提取器 (Access Pattern Extractor)
 # ============================================================
+
 
 class AccessPatternExtractor:
     """访问模式提取器
@@ -110,17 +107,17 @@ class AccessPatternExtractor:
     # 【配置】可能访问目录的命令集合
     # 这些命令的参数可能是路径，需要检查是否超出项目边界
     DIRECTORY_ACCESS_COMMANDS: Set[str] = {
-        "cd",      # 切换目录
-        "rm",      # 删除文件/目录
-        "cp",      # 复制文件/目录
-        "mv",      # 移动文件/目录
-        "mkdir",   # 创建目录
-        "touch",   # 创建文件
-        "chmod",   # 修改权限
-        "chown",   # 修改所有者
-        "find",    # 查找文件
-        "rsync",   # 同步文件
-        "scp",     # 远程复制
+        "cd",  # 切换目录
+        "rm",  # 删除文件/目录
+        "cp",  # 复制文件/目录
+        "mv",  # 移动文件/目录
+        "mkdir",  # 创建目录
+        "touch",  # 创建文件
+        "chmod",  # 修改权限
+        "chown",  # 修改所有者
+        "find",  # 查找文件
+        "rsync",  # 同步文件
+        "scp",  # 远程复制
     }
 
     def __init__(self, project_root: str):
@@ -148,11 +145,7 @@ class AccessPatternExtractor:
         """
         self.project_root = Path(project_root).resolve()
 
-    def extract_from_command(
-        self,
-        root_node: Optional[Node],
-        cwd: str
-    ) -> AccessInfo:
+    def extract_from_command(self, root_node: Optional[Node], cwd: str) -> AccessInfo:
         """从语法树提取访问模式
 
         【核心方法】提取访问模式的主入口
@@ -248,9 +241,7 @@ class AccessPatternExtractor:
                 always.add(BashArity.prefix(command))
 
         return AccessInfo(
-            directories=list(directories),
-            patterns=list(patterns),
-            always=list(always)
+            directories=list(directories), patterns=list(patterns), always=list(always)
         )
 
     def _extract_command_tokens(self, node: Node) -> List[str]:
@@ -284,13 +275,7 @@ class AccessPatternExtractor:
             if not child.is_named:
                 continue
 
-            if child.type in (
-                "command_name",
-                "word",
-                "string",
-                "raw_string",
-                "concatenation"
-            ):
+            if child.type in ("command_name", "word", "string", "raw_string", "concatenation"):
                 text = child.text.decode("utf8") if child.text else ""
                 if text:
                     tokens.append(text)
@@ -397,6 +382,7 @@ class AccessPatternExtractor:
 # ============================================================
 # 使用示例
 # ============================================================
+
 
 def example_usage():
     """使用示例

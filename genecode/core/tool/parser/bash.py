@@ -35,6 +35,7 @@ import tree_sitter_bash
 # 辅助函数 (Helper Functions)
 # ============================================================
 
+
 def find_nodes_by_type(node: Node, node_type: str) -> List[Node]:
     """查找指定类型的所有后代节点
 
@@ -92,6 +93,7 @@ def find_nodes_by_type(node: Node, node_type: str) -> List[Node]:
 # ============================================================
 # Bash 命令解析器 (Bash Command Parser)
 # ============================================================
+
 
 class BashCommandParser:
     """Bash 命令语法解析器
@@ -311,11 +313,11 @@ class BashCommandParser:
             # 【节点类型过滤】只提取特定类型的节点
             # 这些类型包含了命令的实质性内容
             if child.type in (
-                "command_name",   # 命令名称
-                "word",           # 参数单词
-                "string",         # 字符串
-                "raw_string",     # 原始字符串
-                "concatenation"   # 字符串连接
+                "command_name",  # 命令名称
+                "word",  # 参数单词
+                "string",  # 字符串
+                "raw_string",  # 原始字符串
+                "concatenation",  # 字符串连接
             ):
                 # 【文本提取】获取节点的文本内容
                 text = child.text.decode("utf8") if child.text else ""
@@ -328,6 +330,7 @@ class BashCommandParser:
 # ============================================================
 # 使用示例
 # ============================================================
+
 
 def example_usage():
     """使用示例

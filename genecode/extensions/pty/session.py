@@ -112,6 +112,7 @@ from typing import AsyncIterator, List, Optional
 # PTY 进程封装
 try:
     import ptyprocess
+
     PTY_AVAILABLE = True
 except ImportError:
     PTY_AVAILABLE = False
@@ -148,12 +149,7 @@ class PTYSession:
         >>> await session.close()
     """
 
-    def __init__(
-        self,
-        command: str,
-        env: Optional[dict] = None,
-        cwd: Optional[str] = None
-    ) -> None:
+    def __init__(self, command: str, env: Optional[dict] = None, cwd: Optional[str] = None) -> None:
         """初始化 PTY 会话
 
         Args:
@@ -165,9 +161,7 @@ class PTYSession:
             ImportError: ptyprocess 未安装
         """
         if not PTY_AVAILABLE:
-            raise ImportError(
-                "ptyprocess 库未安装。请运行: pip install ptyprocess"
-            )
+            raise ImportError("ptyprocess 库未安装。请运行: pip install ptyprocess")
 
         self.command: str = command
         self.env: Optional[dict] = env
@@ -204,9 +198,7 @@ class PTYSession:
             raise RuntimeError("PTY 进程已启动")
 
         # 在线程中执行阻塞的 spawn 操作
-        self.process = await asyncio.to_thread(
-            self._spawn_process
-        )
+        self.process = await asyncio.to_thread(self._spawn_process)
 
     def _spawn_process(self) -> ptyprocess.PtyProcess:
         """在后台线程中启动进程
@@ -220,14 +212,12 @@ class PTYSession:
         """
         # 解析命令参数
         import shlex
+
         args = shlex.split(self.command)
 
         # 启动进程
         process = ptyprocess.PtyProcess.spawn(
-            args,
-            env=self.env,
-            cwd=self.cwd,
-            echo=False  # 不回显输入
+            args, env=self.env, cwd=self.cwd, echo=False  # 不回显输入
         )
 
         # 设置非阻塞读取
@@ -235,10 +225,7 @@ class PTYSession:
 
         return process
 
-    async def read_output(
-        self,
-        timeout: float = 0.1
-    ) -> AsyncIterator[str]:
+    async def read_output(self, timeout: float = 0.1) -> AsyncIterator[str]:
         """读取输出流
 
         【技术点】非阻塞读取
@@ -273,9 +260,7 @@ class PTYSession:
         while self.process.isalive():
             # 在线程中读取
             chunk = await asyncio.to_thread(
-                self.process.read_nonblocking,
-                4096,  # 读取最多 4KB
-                timeout
+                self.process.read_nonblocking, 4096, timeout  # 读取最多 4KB
             )
 
             if chunk:
@@ -316,7 +301,7 @@ class PTYSession:
         if self.process is None:
             raise RuntimeError("PTY 进程未启动")
 
-        self.process.write(data.encode('utf-8'))
+        self.process.write(data.encode("utf-8"))
 
     def is_alive(self) -> bool:
         """检查进程是否存活
@@ -406,19 +391,13 @@ class PTYSession:
             self.process.terminate()
 
             # 等待最多 2 秒
-            await asyncio.to_thread(
-                self.process.wait,
-                timeout=2
-            )
+            await asyncio.to_thread(self.process.wait, timeout=2)
 
         except Exception:
             # 强制终止
             if self.process.isalive():
                 self.process.kill()
-                await asyncio.to_thread(
-                    self.process.wait,
-                    timeout=1
-                )
+                await asyncio.to_thread(self.process.wait, timeout=1)
 
         finally:
             self.process = None
@@ -427,6 +406,7 @@ class PTYSession:
 # ============================================================
 # PTY 工具类 (PTY Utility)
 # ============================================================
+
 
 class PTYCommand:
     """PTY 命令构建器

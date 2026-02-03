@@ -52,6 +52,7 @@ logger = logging.getLogger(__name__)
 # 存储后端抽象 (Storage Backend Abstract)
 # ============================================================
 
+
 class StorageBackend(ABC):
     """存储后端抽象基类
 
@@ -117,6 +118,7 @@ class StorageBackend(ABC):
 # ============================================================
 # 文件存储实现 (File Storage Implementation)
 # ============================================================
+
 
 class FileStorage(StorageBackend):
     """文件存储实现
@@ -187,7 +189,7 @@ class FileStorage(StorageBackend):
                     "role": m.role,
                     "content": m.content,
                     "created_at": m.created_at.isoformat(),
-                    "metadata": m.metadata
+                    "metadata": m.metadata,
                 }
                 for m in session.messages
             ],
@@ -202,12 +204,12 @@ class FileStorage(StorageBackend):
                     "blocks": t.blocks,
                     "blocked_by": t.blocked_by,
                     "created_at": t.created_at.isoformat(),
-                    "updated_at": t.updated_at.isoformat()
+                    "updated_at": t.updated_at.isoformat(),
                 }
                 for t in tasks
             ],
             "created_at": session.created_at.isoformat(),
-            "updated_at": session.updated_at.isoformat()
+            "updated_at": session.updated_at.isoformat(),
         }
 
     def _deserialize_session(self, data: dict) -> Session:
@@ -227,13 +229,15 @@ class FileStorage(StorageBackend):
         # 创建消息对象
         messages = []
         for msg_data in data.get("messages", []):
-            messages.append(Message(
-                id=msg_data["id"],
-                role=msg_data["role"],
-                content=msg_data["content"],
-                created_at=datetime.fromisoformat(msg_data["created_at"]),
-                metadata=msg_data.get("metadata", {})
-            ))
+            messages.append(
+                Message(
+                    id=msg_data["id"],
+                    role=msg_data["role"],
+                    content=msg_data["content"],
+                    created_at=datetime.fromisoformat(msg_data["created_at"]),
+                    metadata=msg_data.get("metadata", {}),
+                )
+            )
 
         # 创建会话对象
         session = Session(
@@ -242,7 +246,7 @@ class FileStorage(StorageBackend):
             agent_name=data["agent_name"],
             messages=messages,
             created_at=datetime.fromisoformat(data["created_at"]),
-            updated_at=datetime.fromisoformat(data["updated_at"])
+            updated_at=datetime.fromisoformat(data["updated_at"]),
         )
 
         # 恢复任务列表
@@ -258,7 +262,7 @@ class FileStorage(StorageBackend):
                 blocks=task_data.get("blocks", []),
                 blocked_by=task_data.get("blocked_by", []),
                 created_at=datetime.fromisoformat(task_data["created_at"]),
-                updated_at=datetime.fromisoformat(task_data["updated_at"])
+                updated_at=datetime.fromisoformat(task_data["updated_at"]),
             )
             # 直接添加到管理器
             tasks = todo_manager._get_session_tasks(session.id)
@@ -356,15 +360,10 @@ class FileStorage(StorageBackend):
         """
         try:
             # 获取所有 JSON 文件
-            files = await asyncio.to_thread(
-                lambda: list(self.base_dir.glob("*.json"))
-            )
+            files = await asyncio.to_thread(lambda: list(self.base_dir.glob("*.json")))
 
             # 提取会话 ID
-            session_ids = [
-                f.stem for f in files
-                if f.stem != ".gitkeep"
-            ]
+            session_ids = [f.stem for f in files if f.stem != ".gitkeep"]
 
             return session_ids
 
@@ -415,6 +414,7 @@ def init_file_storage(base_dir: str) -> None:
 # ============================================================
 # 自动保存功能 (Auto-save)
 # ============================================================
+
 
 async def auto_save_session(session: Session) -> None:
     """自动保存会话

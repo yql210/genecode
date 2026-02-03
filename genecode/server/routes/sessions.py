@@ -36,6 +36,7 @@ router = APIRouter()
 # 请求/响应模型 (Request/Response Models)
 # ============================================================
 
+
 class CreateSessionRequest(BaseModel):
     """创建会话请求
 
@@ -43,14 +44,9 @@ class CreateSessionRequest(BaseModel):
         - project_path: 必填
         - agent_name: 可选，默认 "build"
     """
-    project_path: str = Field(
-        ...,
-        description="项目根目录路径"
-    )
-    agent_name: str = Field(
-        default="build",
-        description="代理名称 (build/plan/explore/debug)"
-    )
+
+    project_path: str = Field(..., description="项目根目录路径")
+    agent_name: str = Field(default="build", description="代理名称 (build/plan/explore/debug)")
 
 
 class SessionResponse(BaseModel):
@@ -59,15 +55,13 @@ class SessionResponse(BaseModel):
     【数据转换】
         从内部 Session 模型转换为 API 响应格式
     """
+
     id: str
     project_path: str
     agent_name: str
     created_at: datetime
     updated_at: datetime
-    message_count: int = Field(
-        ...,
-        description="消息数量"
-    )
+    message_count: int = Field(..., description="消息数量")
 
     @classmethod
     def from_session(cls, session: Session) -> "SessionResponse":
@@ -87,7 +81,7 @@ class SessionResponse(BaseModel):
             agent_name=session.agent_name,
             created_at=session.created_at,
             updated_at=session.updated_at,
-            message_count=len(session.messages)
+            message_count=len(session.messages),
         )
 
 
@@ -97,6 +91,7 @@ class MessageResponse(BaseModel):
     【数据转换】
         从内部 Message 模型转换为 API 响应格式
     """
+
     id: str
     role: str
     content: str
@@ -118,7 +113,7 @@ class MessageResponse(BaseModel):
             role=message.role,
             content=message.content,
             created_at=message.created_at,
-            metadata=message.metadata
+            metadata=message.metadata,
         )
 
 
@@ -128,10 +123,8 @@ class SessionDetailResponse(SessionResponse):
     【扩展】
         继承 SessionResponse，添加消息列表
     """
-    messages: List[MessageResponse] = Field(
-        default_factory=list,
-        description="消息列表"
-    )
+
+    messages: List[MessageResponse] = Field(default_factory=list, description="消息列表")
 
     @classmethod
     def from_session(cls, session: Session) -> "SessionDetailResponse":
@@ -150,16 +143,14 @@ class SessionDetailResponse(SessionResponse):
             created_at=session.created_at,
             updated_at=session.updated_at,
             message_count=len(session.messages),
-            messages=[
-                MessageResponse.from_message(m)
-                for m in session.messages
-            ]
+            messages=[MessageResponse.from_message(m) for m in session.messages],
         )
 
 
 # ============================================================
 # API 端点 (API Endpoints)
 # ============================================================
+
 
 @router.get("", response_model=List[SessionResponse])
 async def list_sessions() -> List[SessionResponse]:
@@ -188,10 +179,7 @@ async def list_sessions() -> List[SessionResponse]:
     manager = get_session_manager()
     sessions = manager.list_sessions()
 
-    return [
-        SessionResponse.from_session(s)
-        for s in sessions
-    ]
+    return [SessionResponse.from_session(s) for s in sessions]
 
 
 @router.post("", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
@@ -231,13 +219,12 @@ async def create_session(request: CreateSessionRequest) -> SessionResponse:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"无效的代理名称: {request.agent_name}. "
-                   f"支持的代理: {', '.join(valid_agents)}"
+            f"支持的代理: {', '.join(valid_agents)}",
         )
 
     manager = get_session_manager()
     session = manager.create_session(
-        project_path=request.project_path,
-        agent_name=request.agent_name
+        project_path=request.project_path, agent_name=request.agent_name
     )
 
     return SessionResponse.from_session(session)
@@ -278,8 +265,7 @@ async def get_session(session_id: str) -> SessionDetailResponse:
 
     if not session:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"会话不存在: {session_id}"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"会话不存在: {session_id}"
         )
 
     return SessionDetailResponse.from_session(session)
@@ -308,8 +294,7 @@ async def delete_session(session_id: str) -> None:
 
     if not manager.session_exists(session_id):
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"会话不存在: {session_id}"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"会话不存在: {session_id}"
         )
 
     manager.delete_session(session_id)

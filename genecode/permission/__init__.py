@@ -30,6 +30,7 @@ from datetime import datetime
 # 权限操作枚举 (Permission Action Enum)
 # ============================================================
 
+
 class PermissionAction(Enum):
     """权限操作类型
 
@@ -66,6 +67,7 @@ class PermissionAction(Enum):
 # 权限规则模型 (Permission Rule Model)
 # ============================================================
 
+
 class PermissionRule(BaseModel):
     """权限规则
 
@@ -79,18 +81,9 @@ class PermissionRule(BaseModel):
         action: 权限操作
     """
 
-    permission: str = Field(
-        ...,
-        description="权限名称"
-    )
-    pattern: str = Field(
-        default="*",
-        description="匹配模式，支持通配符"
-    )
-    action: PermissionAction = Field(
-        ...,
-        description="权限操作"
-    )
+    permission: str = Field(..., description="权限名称")
+    pattern: str = Field(default="*", description="匹配模式，支持通配符")
+    action: PermissionAction = Field(..., description="权限操作")
 
     def matches(self, permission: str, pattern: str) -> bool:
         """检查规则是否匹配
@@ -131,12 +124,14 @@ class PermissionRule(BaseModel):
 
         # 简单通配符匹配
         import fnmatch
+
         return fnmatch.fnmatch(pattern, self.pattern)
 
 
 # ============================================================
 # 权限请求模型 (Permission Request Model)
 # ============================================================
+
 
 class PermissionRequest(BaseModel):
     """权限请求
@@ -152,39 +147,19 @@ class PermissionRequest(BaseModel):
         always: 用户可以"总是允许"的模式列表
     """
 
-    id: str = Field(
-        ...,
-        description="请求 ID"
-    )
-    session_id: str = Field(
-        ...,
-        description="会话 ID"
-    )
-    tool: str = Field(
-        ...,
-        description="工具名称"
-    )
-    args: Dict[str, Any] = Field(
-        default_factory=dict,
-        description="工具参数"
-    )
-    patterns: List[str] = Field(
-        default_factory=list,
-        description="匹配到的模式"
-    )
-    always: List[str] = Field(
-        default_factory=list,
-        description="可以总是允许的模式"
-    )
-    created_at: datetime = Field(
-        default_factory=datetime.now,
-        description="创建时间"
-    )
+    id: str = Field(..., description="请求 ID")
+    session_id: str = Field(..., description="会话 ID")
+    tool: str = Field(..., description="工具名称")
+    args: Dict[str, Any] = Field(default_factory=dict, description="工具参数")
+    patterns: List[str] = Field(default_factory=list, description="匹配到的模式")
+    always: List[str] = Field(default_factory=list, description="可以总是允许的模式")
+    created_at: datetime = Field(default_factory=datetime.now, description="创建时间")
 
 
 # ============================================================
 # 权限响应模型 (Permission Response Model)
 # ============================================================
+
 
 class PermissionResponse(BaseModel):
     """权限响应
@@ -198,27 +173,16 @@ class PermissionResponse(BaseModel):
         reason: 拒绝原因（可选）
     """
 
-    request_id: str = Field(
-        ...,
-        description="请求 ID"
-    )
-    allowed: bool = Field(
-        ...,
-        description="是否允许"
-    )
-    always: bool = Field(
-        default=False,
-        description="是否总是允许"
-    )
-    reason: Optional[str] = Field(
-        default=None,
-        description="拒绝原因"
-    )
+    request_id: str = Field(..., description="请求 ID")
+    allowed: bool = Field(..., description="是否允许")
+    always: bool = Field(default=False, description="是否总是允许")
+    reason: Optional[str] = Field(default=None, description="拒绝原因")
 
 
 # ============================================================
 # 权限引擎 (Permission Engine)
 # ============================================================
+
 
 class PermissionEngine:
     """权限引擎
@@ -280,26 +244,22 @@ class PermissionEngine:
         for permission, value in config.items():
             if isinstance(value, str):
                 # 简单格式: "bash": "ask"
-                self.add_rule(PermissionRule(
-                    permission=permission,
-                    pattern="*",
-                    action=PermissionAction(value)
-                ))
+                self.add_rule(
+                    PermissionRule(
+                        permission=permission, pattern="*", action=PermissionAction(value)
+                    )
+                )
             elif isinstance(value, dict):
                 # 带模式的格式
                 patterns = value.get("patterns", {})
                 for pattern, action in patterns.items():
-                    self.add_rule(PermissionRule(
-                        permission=permission,
-                        pattern=pattern,
-                        action=PermissionAction(action)
-                    ))
+                    self.add_rule(
+                        PermissionRule(
+                            permission=permission, pattern=pattern, action=PermissionAction(action)
+                        )
+                    )
 
-    def check(
-        self,
-        permission: str,
-        pattern: str
-    ) -> PermissionAction:
+    def check(self, permission: str, pattern: str) -> PermissionAction:
         """检查权限
 
         【匹配流程】
@@ -349,11 +309,7 @@ class PermissionEngine:
         # Step 3: 默认询问
         return PermissionAction.ASK
 
-    def approve_pattern(
-        self,
-        permission: str,
-        pattern: str
-    ) -> None:
+    def approve_pattern(self, permission: str, pattern: str) -> None:
         """批准一个模式（总是允许）
 
         【功能】将模式添加到已批准列表，下次不再询问
@@ -369,17 +325,11 @@ class PermissionEngine:
         """
         key = f"{permission}:{pattern}"
         self._approved_patterns[key] = PermissionRule(
-            permission=permission,
-            pattern=pattern,
-            action=PermissionAction.ALLOW
+            permission=permission, pattern=pattern, action=PermissionAction.ALLOW
         )
 
     def create_request(
-        self,
-        session_id: str,
-        tool: str,
-        args: Dict[str, Any],
-        patterns: List[str]
+        self, session_id: str, tool: str, args: Dict[str, Any], patterns: List[str]
     ) -> PermissionRequest:
         """创建权限请求
 
@@ -398,7 +348,7 @@ class PermissionEngine:
             tool=tool,
             args=args,
             patterns=patterns,
-            always=self._generate_always_patterns(tool, patterns)
+            always=self._generate_always_patterns(tool, patterns),
         )
 
     def _generate_request_id(self) -> str:
@@ -408,13 +358,10 @@ class PermissionEngine:
             使用 uuid4 生成随机唯一标识符
         """
         import uuid
+
         return str(uuid.uuid4())
 
-    def _generate_always_patterns(
-        self,
-        tool: str,
-        patterns: List[str]
-    ) -> List[str]:
+    def _generate_always_patterns(self, tool: str, patterns: List[str]) -> List[str]:
         """生成可以总是允许的模式
 
         【策略】生成更宽泛的模式
@@ -443,6 +390,7 @@ class PermissionEngine:
 # 使用示例
 # ============================================================
 
+
 def example_usage():
     """权限系统使用示例"""
 
@@ -450,16 +398,10 @@ def example_usage():
     engine = PermissionEngine()
 
     # 添加规则
-    engine.add_rule(PermissionRule(
-        permission="bash",
-        pattern="git status",
-        action=PermissionAction.ALLOW
-    ))
-    engine.add_rule(PermissionRule(
-        permission="bash",
-        pattern="git *",
-        action=PermissionAction.ASK
-    ))
+    engine.add_rule(
+        PermissionRule(permission="bash", pattern="git status", action=PermissionAction.ALLOW)
+    )
+    engine.add_rule(PermissionRule(permission="bash", pattern="git *", action=PermissionAction.ASK))
 
     # 检查权限
     action = engine.check("bash", "git status")
