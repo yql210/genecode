@@ -909,6 +909,132 @@ class GeneralAgent(Agent):
 
 
 # ============================================================
+# GraphAgent - LangGraph 代理 (Phase 2)
+# ============================================================
+
+class GraphAgent(Agent):
+    """基于 LangGraph 的 Agent
+
+    【设计模式】策略模式 (Strategy Pattern)
+        使用 StateGraph 实现工作流编排
+
+    【Phase 2 特性】
+        - 可视化图结构
+        - 更清晰的状态管理
+        - 支持复杂的条件路由
+        - 便于调试和监控
+
+    【与 BuildAgent 的区别】
+        - BuildAgent: 使用自定义循环实现工作流
+        - GraphAgent: 使用 LangGraph StateGraph
+
+    【降级处理】
+        如果 LangGraph 未安装，自动降级到原始实现
+    """
+
+    def __init__(self):
+        """初始化 GraphAgent"""
+        config = AgentConfig(
+            name="graph",
+            description="基于 LangGraph 的工作流代理",
+            system_prompt="""你是 GeneCode 的 AI 编程助手。
+
+你使用 LangGraph 工作流来处理任务，具有可视化状态管理和条件路由功能。
+
+你可以帮助用户完成各种编程任务：
+- 编写新代码
+- 修改现有代码
+- 执行命令
+- 分析代码
+
+在执行操作前，请考虑是否真的需要这样做。"""
+        )
+        super().__init__(config)
+
+    async def run(
+        self,
+        session_id: str,
+        user_message: str
+    ) -> AsyncIterator[Chunk]:
+        """运行 Agent (使用 LangGraph)
+
+        【执行流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ 输入: session_id, user_message                                ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 1: 检查 LangGraph 可用性                                 ║
+        ║   → 如果不可用，降级到 BuildAgent                          ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 2: 运行 LangGraph                                        ║
+        ║   → graph.ainvoke(initial_state, config)                   ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 3: 流式返回响应                                          ║
+        ║   → 将结果拆分为 Chunk 返回                                 ║
+        ╚════════════════════════════════════════════════════════════╝
+
+        Args:
+            session_id: 会话 ID
+            user_message: 用户消息
+
+        Yields:
+            Chunk: 响应块
+
+        Raises:
+            ValueError: 会话不存在
+            RuntimeError: LangGraph 运行失败
+        """
+        from genecode.core.graph import (
+            check_langgraph_available,
+            run_agent_graph
+        )
+        from genecode.session import get_session_manager
+        from genecode.core.llm.types import Chunk
+
+        # 检查 LangGraph 是否可用
+        if not check_langgraph_available():
+            logger.warning("LangGraph 不可用，降级到 BuildAgent")
+
+            # 降级：创建 BuildAgent 并运行
+            from genecode.core.agent import BuildAgent
+            build_agent = BuildAgent()
+
+            async for chunk in build_agent.run(session_id, user_message):
+                yield chunk
+            return
+
+        # 获取会话
+        session_manager = get_session_manager()
+        session = session_manager.get_session(session_id)
+        if not session:
+            raise ValueError(f"会话不存在: {session_id}")
+
+        # 添加用户消息
+        session.add_message(Message(
+            role="user",
+            content=user_message
+        ))
+
+        # 运行 LangGraph
+        result = await run_agent_graph(
+            message=user_message,
+            session_id=session_id,
+            max_iterations=10
+        )
+
+        # 流式返回结果（模拟）
+        yield Chunk(
+            type="text",
+            content=result.final_response
+        )
+
+        # 添加助手消息到会话
+        session.add_message(Message(
+            role="assistant",
+            content=result.final_response
+        ))
+
+
+# ============================================================
 # 代理工厂 (Agent Factory)
 # ============================================================
 
@@ -930,6 +1056,7 @@ class AgentFactory:
 
     _agents = {
         "build": BuildAgent,
+        "graph": GraphAgent,  # Phase 2: LangGraph 代理
         "plan": PlanAgent,
         "explore": ExploreAgent,
         "debug": DebugAgent,
