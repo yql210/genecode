@@ -15,6 +15,8 @@ GeneCode - 核心模块
 from .agent import Agent, AgentFactory, AgentConfig, BuildAgent, AgentState
 from .llm import LLMessage, Chunk, LLMProvider, LLMProviderFactory
 from .tool import Tool, ToolContext, ToolOutput, get_tool_registry
+from .exceptions import GeneCodeException
+from .debug import ExecutionTrace, format_trace_debug, LoopDetector
 
 __all__ = [
     # Agent
@@ -33,4 +35,10 @@ __all__ = [
     "ToolContext",
     "ToolOutput",
     "get_tool_registry",
+    # Exceptions
+    "GeneCodeException",
+    # Debug
+    "ExecutionTrace",
+    "format_trace_debug",
+    "LoopDetector",
 ]
