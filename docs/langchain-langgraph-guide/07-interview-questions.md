@@ -6,6 +6,7 @@
 - [7.2 架构设计题（15 道）](#72-架构设计题)
 - [7.3 代码实现题（10 道）](#73-代码实现题)
 - [7.4 场景分析题（10 道）](#74-场景分析题)
+- [7.5 Phase 6 高级扩展题（15 道）](#75-phase-6-高级扩展题)
 
 ---
 
@@ -1496,6 +1497,372 @@
 > - 重连机制
 > - 本地缓存
 > - 断点续传
+
+---
+
+## 7.5 Phase 6 高级扩展题
+
+**Q56: 什么是 LSP（Language Server Protocol）？它解决了什么问题？**
+
+> **参考答案**：
+>
+> **LSP（语言服务器协议）**是一种标准化的协议，用于开发工具（如编辑器）和语言服务器之间的通信。
+>
+> **解决的问题**：
+> 1. **代码智能碎片化**：每种语言需要为每种编辑器实现单独的插件
+> 2. **重复开发**：相同的功能（代码补全、跳转定义）需要为每种组合重复开发
+> 3. **维护成本**：N 种语言 × M 种编辑器 = N × M 个插件
+>
+> **LSP 方案**：N 种语言服务器 + M 种 LSP 客户端 = N + M 个实现
+>
+> **在 GeneCode 中的应用**：
+> - 为 LLM 提供代码智能功能（诊断、补全、定义跳转）
+> - 通过 `PythonLSPClient` 与 `pylsp` 进程通信
+> - 使用 JSON-RPC 2.0 协议进行消息交换
+
+---
+
+**Q57: LSP 通信使用的是什么协议？如何处理消息边界？**
+
+> **参考答案**：
+>
+> **协议**：JSON-RPC 2.0（基于 stdin/stdout 管道）
+>
+> **消息边界处理**：
+> ```
+> Content-Length: 123\r\n
+> \r\n
+> {"jsonrpc":"2.0","method":"initialize",...}
+> ```
+>
+> **关键点**：
+> 1. **Content-Length 头**：指定 JSON 消息的字节数
+> 2. **双换行符**：头部和消息之间用 `\r\n\r\n` 分隔
+> 3. **顺序读取**：先读取头部，解析长度，再读取对应长度的消息
+>
+> **代码示例**：
+> ```python
+> async def _read_loop(self):
+>     while True:
+>         # 读取 Content-Length
+>         header = await self.process.stdout.readline()
+>         length = int(header.decode().split(":")[1].strip())
+>
+>         # 读取空行
+>         await self.process.stdout.readline()
+>
+>         # 读取消息体
+>         body = await self.process.stdout.readexactly(length)
+>         message = json.loads(body.decode())
+> ```
+
+---
+
+**Q58: 什么是 MCP（Model Context Protocol）？**
+
+> **参考答案**：
+>
+> **MCP（模型上下文协议）** 是 AI 工具调用的标准化协议。
+>
+> **特点**：
+> 1. **双向支持**：可以作为客户端调用外部工具，也可以作为服务器暴露自己的工具
+> 2. **多种传输**：支持 stdio（子进程）和 SSE（HTTP Server-Sent Events）
+> 3. **工具发现**：通过 `tools/list` 动态发现可用工具
+> 4. **标准化格式**：工具定义、请求/响应格式统一
+>
+> **在 GeneCode 中的应用**：
+> - **客户端模式**：调用外部 MCP 服务器提供的工具（如文件系统工具）
+> - **服务器模式**：将 GeneCode 的工具暴露给外部 AI 应用
+>
+> **关键组件**：
+> - `MCPTransport`：传输层抽象（策略模式）
+> - `MCPClient`：调用外部工具
+> - `MCPServer`：暴露内部工具
+
+---
+
+**Q59: MCP 传输层有哪些实现？区别是什么？**
+
+> **参考答案**：
+>
+> | 传输方式 | 实现类 | 优点 | 缺点 | 适用场景 |
+> |---------|--------|------|------|---------|
+> | **stdio** | `StdioTransport` | 简单、可靠 | 阻塞式、一对一 | 本地工具、子进程 |
+> | **SSE** | `SSETransport` | 非阻塞、一对多 | 需要 HTTP 服务器 | 远程工具、Web 集成 |
+>
+> **stdio 流程**：
+> ```
+> GeneCode → subprocess.stdin → MCP Server
+>            ← subprocess.stdout ←
+> ```
+>
+> **SSE 流程**：
+> ```
+> GeneCode → HTTP POST → MCP Server
+>            ← SSE Stream ←
+> ```
+
+---
+
+**Q60: 什么是 PTY（伪终端）？为什么需要它？**
+
+> **参考答案**：
+>
+> **PTY（Pseudo-Terminal）** 是一种伪终端设备，允许程序与交互式命令通信。
+>
+> **为什么需要 PTY**：
+> 1. **交互式命令**：`vim`、`git rebase -i`、`top` 等需要终端
+> 2. **颜色输出**：程序检测到终端时会输出彩色内容
+> 3. **信号处理**：支持 Ctrl+C、Ctrl+D 等信号
+> 4. **窗口大小**：支持动态调整终端大小
+>
+> **vs 普通子进程**：
+> | 特性 | subprocess | PTY |
+> |------|-----------|-----|
+> | 交互式命令 | ✗ 无法工作 | ✓ 可以工作 |
+> | 颜色输出 | ✗ 无颜色 | ✓ 有颜色 |
+> | 信号处理 | ✗ 不支持 | ✓ 支持 |
+> | 复杂度 | 低 | 高 |
+>
+> **在 GeneCode 中的应用**：
+> - `PTYSession`：封装 `ptyprocess` 库
+> - `PTYManager`：对象池模式，复用会话
+> - 非阻塞 I/O：使用 `asyncio.to_thread` 避免阻塞
+
+---
+
+**Q61: 如何实现会话压缩？为什么需要压缩？**
+
+> **参考答案**：
+>
+> **为什么需要压缩**：
+> - Token 成本：100 条消息 ≈ 15,000 tokens（每次请求都发送）
+> - 响应速度：更多 tokens = 更长的处理时间
+> - 上下文限制：超出模型的最大上下文长度
+>
+> **压缩算法（滑动窗口）**：
+> ```
+> 输入：100 条消息
+>       │
+>       ├─ 分割
+>       ▼
+> ┌─────────────┬─────────────┐
+> │ 旧消息 1-50  │ 最近 51-100 │
+> └─────────────┴─────────────┘
+>       │
+>       ▼
+> ┌─────────────────┐
+> │ LLM 生成摘要     │
+> │ "用户要求..."    │
+> └─────────────────┘
+>       │
+>       ▼
+> ┌─────────────┬─────────────┐
+> │ [系统: 摘要] │ 最近 51-100 │
+> └─────────────┴─────────────┘
+>       │
+>       ▼
+> 输出：~8,000 tokens（压缩 47%）
+> ```
+>
+> **实现关键点**：
+> ```python
+> # 1. 检查是否需要压缩
+> if len(messages) > keep_recent:
+>     old = messages[:-keep_recent]
+>     recent = messages[-keep_recent:]
+>
+> # 2. LLM 生成摘要
+> summary = await llm.generate(f"请摘要以下对话:\n{old}")
+>
+> # 3. 重建历史
+> session.messages = [
+>     Message(role="system", content=f"[摘要] {summary}"),
+>     *recent
+> ]
+> ```
+
+---
+
+**Q62: 会话回滚和分叉有什么区别？**
+
+> **参考答案**：
+>
+> | 操作 | 会话回滚 (revert) | 会话分叉 (fork) |
+> |------|------------------|----------------|
+> | **目的** | 撤销错误操作 | 探索不同方案 |
+> | **原会话** | 修改（删除消息） | 不变 |
+> | **新会话** | 无 | 创建副本 |
+> | **使用场景** | AI 生成错误代码 | 对比不同实现 |
+>
+> **回滚实现**：
+> ```python
+> # 删除指定消息之后的所有内容
+> session.messages = session.messages[:message_index + 1]
+> ```
+>
+> **分叉实现**（原型模式）：
+> ```python
+> child = Session(
+>     id=uuid4(),
+>     parent_id=session.id,  # 记录来源
+>     messages=session.messages.copy()  # 深拷贝
+> )
+> ```
+
+---
+
+**Q63: 会话分享如何实现？如何控制过期和访问次数？**
+
+> **参考答案**：
+>
+> **架构**：
+> ```
+> 用户 A 创建分享 → 生成 share_id (UUID)
+>       │
+>       ▼
+> ┌─────────────────┐
+> │ ShareDatabase   │
+> │ (SQLite)        │
+> │ ┌─────────────┐ │
+> │ │ share_id    │ │
+> │ │ session_id  │ │
+> │ │ expires_at  │ │ ← 过期时间
+> │ │ max_access  │ │ ← 最大访问次数
+> │ │ access_count│ │ ← 已访问次数
+> │ └─────────────┘ │
+> └─────────────────┘
+>       ▲
+>       │ 用户 B 访问
+>       │
+>       ▼
+> 验证分享 → 增加计数 → 加载会话
+> ```
+>
+> **过期控制**：
+> ```python
+> if expires_at and datetime.now() > datetime.fromisoformat(expires_at):
+>     await db.delete(share_id)  # 清理过期分享
+>     return None
+> ```
+>
+> **访问次数控制**：
+> ```python
+> if max_access and access_count >= max_access:
+>     return None  # 达到最大访问次数
+>
+> await db.increment_access(share_id)
+> ```
+
+---
+
+**Q64: 对象池模式在 PTY 管理中如何应用？**
+
+> **参考答案**：
+>
+> **对象池模式**：维护一组可重用对象，避免频繁创建销毁。
+>
+> **为什么需要对象池**：
+> - 进程创建开销大（~100ms）
+> - PTY 进程可以复用（~1ms 获取）
+> - 限制并发数量避免资源耗尽
+>
+> **实现关键**：
+> ```python
+> class PTYManager:
+>     def __init__(self, max_size=10):
+>         self._sessions = {}  # 对象池
+>         self._max_size = max_size
+>
+>     async def acquire(self, session_id, command):
+>         # 1. 检查池中是否已有
+>         if session_id in self._sessions:
+>             return self._sessions[session_id]
+>
+>         # 2. 检查池是否已满
+>         if len(self._sessions) >= self._max_size:
+>             await self.release(oldest_id)
+>
+>         # 3. 创建新会话
+>         session = PTYSession(command)
+>         await session.start()
+>         self._sessions[session_id] = session
+>         return session
+>
+>     async def release(self, session_id):
+>         # 保持会话存活供复用
+>         if not self._sessions[session_id].is_alive():
+>             await self.close(session_id)
+> ```
+
+---
+
+**Q65: 观察者模式在事件总线中如何实现？**
+
+> **参考答案**：
+>
+> **观察者模式**：定义对象间的一对多依赖关系。
+>
+> **事件总线实现**：
+> ```python
+> class EventBus:
+>     def __init__(self):
+>         self._listeners = {}  # event -> [callbacks]
+>
+>     def subscribe(self, event, callback):
+>         """注册观察者"""
+>         if event not in self._listeners:
+>             self._listeners[event] = []
+>         self._listeners[event].append(callback)
+>
+>     async def publish(self, event, **data):
+>         """通知所有观察者"""
+>         if event not in self._listeners:
+>             return
+>
+>         # 并发通知所有观察者
+>         tasks = [
+>             callback(**data)
+>             for callback in self._listeners[event]
+>         ]
+>         await asyncio.gather(*tasks)
+>
+> # 使用示例
+> bus = EventBus()
+> bus.subscribe("session.created", handler1)
+> bus.subscribe("session.created", handler2)
+> await bus.publish("session.created", session_id="abc-123")
+> # handler1 和 handler2 都会被调用
+> ```
+
+---
+
+**Q66-70: Phase 6 设计模式问题**
+
+> **Q66: 模板方法模式在 LSP 客户端中如何应用？**
+> - 父类定义通信流程骨架（start 方法）
+> - 子类实现语言特定的步骤（_spawn_process）
+> - 钩子方法提供扩展点（_initialize）
+>
+> **Q67: 原型模式在会话分叉中如何应用？**
+> - 通过复制（深拷贝）创建新会话
+> - 保留 parent_id 追踪来源
+> - 不影响原始会话
+>
+> **Q68: 如何选择使用继承还是装饰器？**
+> - **继承**：静态绑定，编译时确定，适用于"is-a"关系
+> - **装饰器**：动态组合，运行时决定，适用于"has-a"关系
+> - **ACP 会话**：使用装饰器（ACPSession）避免类爆炸
+>
+> **Q69: 对象池模式 vs 单例模式的区别？**
+> - **单例**：全局唯一一个实例（SessionManager）
+> - **对象池**：维护多个可复用对象（PTYManager 的多个会话）
+> - **选择**：需要多个实例时用对象池，只需要一个时用单例
+>
+> **Q70: 如何处理 MCP 客户端的并发请求？**
+> - 每个请求独立的 JSON-RPC ID
+> - 异步等待响应（使用字典存储 pending requests）
+> - 支持请求和响应乱序到达
 
 ---
 

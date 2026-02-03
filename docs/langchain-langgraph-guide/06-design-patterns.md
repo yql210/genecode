@@ -11,7 +11,8 @@
 - [6.7 其他常用模式](#67-其他常用模式)
 - [6.8 适配器模式](#68-适配器模式)
 - [6.9 装饰器模式](#69-装饰器模式)
-- [6.10 ACP 模块设计模式总结](#610-acp-模块设计模式总结)
+- [6.10 Phase 6 高级扩展模式](#610-phase-6-高级扩展模式)
+- [6.11 ACP 模块设计模式总结](#611-acp-模块设计模式总结)
 
 ---
 
@@ -1562,7 +1563,577 @@ class MySession(Session):
 
 ---
 
-## 6.10 ACP 模块设计模式总结
+## 6.10 Phase 6 高级扩展模式
+
+### 6.10.1 模板方法模式 (LSP 客户端)
+
+#### 定义
+
+**模板方法模式**：在父类中定义算法的骨架，将某些步骤延迟到子类实现。
+
+#### 在 LSP 集成中的应用
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│            模板方法模式：LSP 通信流程                             │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  LSPClient (抽象基类)                                            │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  async def start()  ← 模板方法                           │   │
+│  │      await self._spawn_process()    # 步骤1: 启动进程    │   │
+│  │      await self._initialize()        # 步骤2: 初始化    │   │
+│  │      await self._start_loops()       # 步骤3: 启动循环   │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                                                                 │
+│  PythonLSPClient (具体实现)                                     │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  def _spawn_process():                                  │   │
+│  │      return ["pylsp"]  ← Python 特定                    │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                                                                 │
+│  TypeScriptLSPClient (具体实现)                                 │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  def _spawn_process():                                  │   │
+│  │      return ["typescript-language-server"]  ← TS 特定   │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+#### 代码实现
+
+```python
+# genecode/extensions/lsp/client.py
+
+from abc import ABC, abstractmethod
+
+class LSPClient(ABC):
+    """LSP 客户端基类
+
+    【设计模式】模板方法模式
+        定义通信流程骨架，子类实现语言特定部分
+
+    【执行流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ start() 模板方法（算法骨架）                                ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 1: _spawn_process()  ← 抽象方法，子类必须实现          ║
+        ║ Step 2: _initialize()      ← 钩子方法，可覆盖               ║
+        ║ Step 3: _start_loops()     ← 模板方法，固定实现             ║
+        ╚════════════════════════════════════════════════════════════╝
+    """
+
+    async def start(self) -> None:
+        """启动 LSP 客户端（模板方法）
+
+        【模板方法】定义算法骨架
+        """
+        # Step 1: 启动进程（子类实现）
+        self.process = await self._spawn_process()
+
+        # Step 2: 初始化连接（钩子方法）
+        await self._initialize()
+
+        # Step 3: 启动读写循环（固定实现）
+        await self._start_loops()
+
+    @abstractmethod
+    async def _spawn_process(self):
+        """启动 LSP 服务器进程（抽象方法）
+
+        【子类责任】每种语言实现自己的启动方式
+        """
+        pass
+
+    async def _initialize(self) -> None:
+        """初始化 LSP 连接（钩子方法）
+
+        【可覆盖】子类可以自定义初始化参数
+        """
+        init_request = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "processId": os.getpid(),
+                "rootUri": f"file://{self.project_path}",
+                "capabilities": self._get_capabilities()
+            }
+        }
+        response = await self._send_request(init_request)
+        self._capabilities = response.get("result", {}).get("capabilities", {})
+
+    async def _start_loops(self) -> None:
+        """启动读写循环（模板方法）
+
+        【固定实现】所有子类共享相同的循环逻辑
+        """
+        asyncio.create_task(self._read_loop())
+        asyncio.create_task(self._write_loop())
+
+
+# 具体实现 A
+class PythonLSPClient(LSPClient):
+    """Python LSP 客户端
+
+    【模板方法模式】实现抽象方法
+    """
+
+    def __init__(self, project_path: str):
+        super().__init__(project_path)
+        self.project_path = project_path
+
+    async def _spawn_process(self):
+        """启动 pylsp 进程"""
+        return await asyncio.create_subprocess_exec(
+            "pylsp",
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE
+        )
+
+    def _get_capabilities(self) -> dict:
+        """定义 Python 特定的能力"""
+        return {
+            "textDocument": {
+                "hover": {"contentFormat": ["markdown", "plaintext"]},
+                "completion": {},
+                "definition": {},
+                "diagnostic": {}
+            }
+        }
+
+
+# 具体实现 B
+class TypeScriptLSPClient(LSPClient):
+    """TypeScript LSP 客户端"""
+
+    async def _spawn_process(self):
+        """启动 TypeScript 语言服务器"""
+        return await asyncio.create_subprocess_exec(
+            "typescript-language-server",
+            "--stdio",
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE
+        )
+
+    def _get_capabilities(self) -> dict:
+        """定义 TypeScript 特定的能力"""
+        return {
+            "textDocument": {
+                "completion": {},
+                "definition": {},
+                "references": {},
+                "rename": {}
+            }
+        }
+```
+
+### 6.10.2 对象池模式 (PTY 会话管理)
+
+#### 定义
+
+**对象池模式**：维护一组可重用对象，避免频繁创建销毁的开销。
+
+#### 在 PTY 支持中的应用
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│            对象池模式：PTY 会话复用                              │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  PTYManager (对象池)                                             │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  _sessions: Dict[str, PTYSession]                       │   │
+│  │  ┌─────────────────┐  ┌─────────────────┐              │   │
+│  │  │ session-1       │  │ session-2       │  ...          │   │
+│  │  │ (可用)          │  │ (使用中)        │               │   │
+│  │  └─────────────────┘  └─────────────────┘              │   │
+│  │                                                          │   │
+│  │  acquire()  → 获取可用会话                               │   │
+│  │  release()  → 释放会话回池                               │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                                                                 │
+│  使用场景:                                                      │
+│  - 避免频繁创建/销毁进程                                        │
+│  - 限制并发会话数量                                             │
+│  - 复用已有的交互式会话                                         │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+#### 代码实现
+
+```python
+# genecode/extensions/pty/manager.py
+
+class PTYManager:
+    """PTY 管理器
+
+    【设计模式】对象池模式
+        维护 PTY 会话池，避免频繁创建销毁进程
+
+    【优势】
+        - 进程创建开销大（~100ms）
+        - 池化后可复用现有会话（~1ms）
+        - 限制并发数量避免资源耗尽
+    """
+
+    def __init__(self, max_size: int = 10):
+        self._sessions: Dict[str, PTYSession] = {}
+        self._max_size = max_size
+        self._lock = asyncio.Lock()
+
+    async def acquire(
+        self,
+        session_id: str,
+        command: List[str],
+        cwd: Optional[str] = None
+    ) -> PTYSession:
+        """获取或创建会话
+
+        【对象池获取流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ Step 1: 检查池中是否已有该会话                               ║
+        ║   → if session_id in _sessions: return existing            ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 2: 检查池是否已满                                       ║
+        ║   → if len(_sessions) >= max_size: 清理最旧的会话           ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 3: 创建新会话                                          ║
+        ║   → session = PTYSession(command, cwd)                     ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 4: 放入池中                                            ║
+        ║   → _sessions[session_id] = session                        ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 5: 返回会话                                            ║
+        ║   → return session                                         ║
+        ╚════════════════════════════════════════════════════════════╝
+        """
+        async with self._lock:
+            # Step 1: 检查是否已有会话
+            if session_id in self._sessions:
+                session = self._sessions[session_id]
+                if session.is_alive():
+                    return session
+                else:
+                    # 会话已死亡，清理
+                    del self._sessions[session_id]
+
+            # Step 2: 检查池是否已满
+            if len(self._sessions) >= self._max_size:
+                # 清理最旧的会话
+                oldest_id = next(iter(self._sessions))
+                await self.release(oldest_id)
+
+            # Step 3-5: 创建并返回新会话
+            session = PTYSession(command, cwd)
+            await session.start()
+            self._sessions[session_id] = session
+            return session
+
+    async def release(self, session_id: str) -> None:
+        """释放会话
+
+        【对象池释放策略】
+            - 保持会话存活供复用
+            - 如果会话已死，从池中移除
+        """
+        async with self._lock:
+            if session_id in self._sessions:
+                session = self._sessions[session_id]
+                if not session.is_alive():
+                    # 会话已死，清理资源
+                    await session.close()
+                    del self._sessions[session_id]
+
+    async def close_all(self) -> None:
+        """关闭所有会话（清空对象池）"""
+        async with self._lock:
+            for session in self._sessions.values():
+                await session.close()
+            self._sessions.clear()
+```
+
+### 6.10.3 原型模式 (会话分叉)
+
+#### 定义
+
+**原型模式**：通过复制现有对象创建新对象，而不是通过实例化。
+
+#### 在会话分叉中的应用
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│            原型模式：会话分叉                                    │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  原始会话 (Prototype)                                           │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  Session(id="abc-123")                                  │   │
+│  │    messages: [msg1, msg2, msg3]                         │   │
+│  │    project_path: "/workspace"                           │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                          │                                       │
+│                          │ clone()                               │
+│                          ▼                                       │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  forked_session = session.clone()                       │   │
+│  │                                                          │   │
+│  │  Session(id="def-456", parent_id="abc-123")             │   │
+│  │    messages: [msg1.copy(), msg2.copy(), msg3.copy()]    │   │
+│  │    project_path: "/workspace"                           │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                                                                 │
+│  使用场景:                                                      │
+│  - 探索不同实现方案                                             │
+│  - 对比不同结果                                                 │
+│  - 不影响原始会话                                               │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+#### 代码实现
+
+```python
+# genecode/session/advanced.py
+
+class SessionAdvanced:
+    """会话高级功能
+
+    【设计模式】原型模式
+        通过复制创建新会话（会话分叉）
+    """
+
+    async def fork(self, session: Session) -> Session:
+        """分叉会话
+
+        【原型模式】克隆现有会话创建新实例
+
+        【执行流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ Step 1: 深拷贝消息列表                                     ║
+        ║   → new_messages = [msg.copy() for msg in messages]       ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 2: 创建新会话（克隆）                                 ║
+        ║   → child = Session(                                      ║
+        ║       id=uuid4(),                                         ║
+        ║       parent_id=session.id,  ← 记录来源                   ║
+        ║       messages=new_messages,                              ║
+        ║       ...                                                 ║
+        ║   )                                                      ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 3: 注册到管理器                                       ║
+        ║   → session_manager._sessions[child.id] = child          ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 4: 返回新会话                                         ║
+        ║   → return child                                          ║
+        ╚════════════════════════════════════════════════════════════╝
+        """
+        import uuid as uuid_module
+        from genecode.session import get_session_manager
+
+        manager = get_session_manager()
+
+        # Step 1: 深拷贝消息列表
+        cloned_messages = [
+            Message(
+                id=str(uuid_module.uuid4()),  # 新消息 ID
+                role=msg.role,
+                content=msg.content,
+                created_at=msg.created_at,
+                metadata=msg.metadata.copy()
+            )
+            for msg in session.messages
+        ]
+
+        # Step 2: 创建新会话（原型）
+        child = Session(
+            id=str(uuid_module.uuid4()),
+            project_path=session.project_path,
+            agent_name=session.agent_name,
+            messages=cloned_messages,
+            parent_id=session.id  # 记录父会话
+        )
+
+        # Step 3: 注册到管理器
+        manager._sessions[child.id] = child
+
+        # Step 4: 返回新会话
+        return child
+```
+
+### 6.10.4 观察者模式 (事件总线)
+
+#### 定义
+
+**观察者模式**：定义对象间的一对多依赖关系，当一个对象状态改变时，所有依赖者都会收到通知。
+
+#### 在事件总线中的应用
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│            观察者模式：事件总线                                   │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  EventBus (Subject)                                              │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  _listeners: Dict[str, List[Callable]]                  │   │
+│  │                                                          │   │
+│  │  subscribe(event, callback)  → 注册观察者                │   │
+│  │  publish(event, data)       → 通知所有观察者              │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                          │                                       │
+│                          │ publish("session.created", {...})    │
+│                          ▼                                       │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  观察者 A                                                 │   │
+│  │  on_session_created(data)                               │   │
+│  │    → 保存到数据库                                         │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │  观察者 B                                                 │   │
+│  │  on_session_created(data)                               │   │
+│  │    → 发送通知                                             │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+#### 代码实现
+
+```python
+# genecode/event/__init__.py
+
+class EventBus:
+    """事件总线
+
+    【设计模式】观察者模式
+        实现发布-订阅机制
+
+    【优势】
+        - 解耦事件发送者和接收者
+        - 支持多个监听器
+        - 异步事件处理
+    """
+
+    _instance: Optional["EventBus"] = None
+
+    def __new__(cls) -> "EventBus":
+        """单例模式"""
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            cls._instance._listeners: Dict[str, List[Callable]] = {}
+        return cls._instance
+
+    def subscribe(
+        self,
+        event: str,
+        callback: Callable
+    ) -> Callable:
+        """订阅事件
+
+        【观察者注册】
+            将回调函数注册到事件监听器列表
+
+        Args:
+            event: 事件名称
+            callback: 回调函数
+
+        Returns:
+            取消订阅的函数
+
+        Examples:
+            >>> bus = EventBus()
+            >>> unsubscribe = bus.subscribe("session.created", my_handler)
+            >>> # 取消订阅
+            >>> unsubscribe()
+        """
+        if event not in self._listeners:
+            self._listeners[event] = []
+
+        self._listeners[event].append(callback)
+
+        # 返回取消订阅函数
+        def unsubscribe():
+            self._listeners[event].remove(callback)
+
+        return unsubscribe
+
+    async def publish(
+        self,
+        event: str,
+        **data
+    ) -> None:
+        """发布事件
+
+        【观察者通知】
+            通知所有订阅该事件的观察者
+
+        Args:
+            event: 事件名称
+            **data: 事件数据
+
+        Examples:
+            >>> await bus.publish("session.created", session_id="abc-123")
+        """
+        if event not in self._listeners:
+            return
+
+        # 异步通知所有观察者
+        tasks = []
+        for callback in self._listeners[event]:
+            if asyncio.iscoroutinefunction(callback):
+                tasks.append(callback(**data))
+            else:
+                # 同步回调在线程池中执行
+                tasks.append(asyncio.to_thread(callback, **data))
+
+        # 并发执行所有回调
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+
+# 使用示例
+async def setup_event_handlers():
+    """设置事件处理器"""
+    bus = EventBus()
+
+    # 订阅会话创建事件
+    async def on_session_created(session_id: str, project_path: str):
+        print(f"[Handler 1] 会话创建: {session_id}")
+        # 保存到数据库...
+
+    # 订阅同一个事件的另一个处理器
+    async def send_notification(session_id: str, **kwargs):
+        print(f"[Handler 2] 发送通知: {session_id}")
+        # 发送通知...
+
+    # 注册观察者
+    bus.subscribe("session.created", on_session_created)
+    bus.subscribe("session.created", send_notification)
+
+    # 发布事件（会通知所有观察者）
+    await bus.publish("session.created", session_id="abc-123", project_path="/workspace")
+```
+
+### Phase 6 设计模式总结
+
+| 模式 | 应用场景 | 文件 | 优势 |
+|------|---------|------|------|
+| **模板方法** | LSP 通信流程 | `extensions/lsp/client.py` | 代码复用，统一流程 |
+| **对象池** | PTY 会话管理 | `extensions/pty/manager.py` | 避免频繁创建，提高性能 |
+| **原型模式** | 会话分叉 | `session/advanced.py` | 快速复制对象，保留状态 |
+| **观察者模式** | 事件总线 | `event/__init__.py` | 解耦事件，灵活扩展 |
+| **策略模式** | MCP 传输层 | `extensions/mcp/transport.py` | 可互换的传输策略 |
+| **外观模式** | PTYSession | `extensions/pty/session.py` | 简化复杂操作 |
+| **单例模式** | LSP/MCP/PTY Manager | `extensions/*/manager.py` | 全局唯一实例 |
+
+---
+
+## 6.11 ACP 模块设计模式总结
 
 ### 模式应用全景图
 
@@ -1649,17 +2220,19 @@ class MySession(Session):
 
 | 模式 | 定义 | GeneCode 应用 | 频率 |
 |------|------|---------------|-----|
-| **策略模式** | 封装算法，可互换 | LLM 提供商 | ⭐⭐⭐⭐⭐ |
-| **工厂模式** | 解耦对象创建 | Agent/Provider 创建 | ⭐⭐⭐⭐⭐ |
+| **策略模式** | 封装算法，可互换 | LLM 提供商, MCP 传输层 | ⭐⭐⭐⭐⭐ |
+| **工厂模式** | 解耦对象创建 | Agent/Provider/LSP 客户端创建 | ⭐⭐⭐⭐⭐ |
 | **责任链模式** | 请求链式传递 | 权限检查 | ⭐⭐⭐⭐ |
 | **状态机模式** | 状态决定行为 | Agent 执行状态 | ⭐⭐⭐⭐ |
-| **命令模式** | 封装请求为对象 | CLI 命令 (run/session/config) | ⭐⭐⭐⭐⭐ |
-| **外观模式** | 简化子系统接口 | print_* 函数, main(), ACPAgent | ⭐⭐⭐⭐⭐ |
-| **单例模式** | 全局唯一实例 | SessionManager, Console, ACPAgent | ⭐⭐⭐⭐⭐ |
-| **观察者模式** | 事件订阅/发布 | 日志、监控、ACP 事件 | ⭐⭐⭐⭐ |
+| **命令模式** | 封装请求为对象 | CLI 命令, 命令系统 | ⭐⭐⭐⭐⭐ |
+| **外观模式** | 简化子系统接口 | print_* 函数, PTYSession, ACPAgent | ⭐⭐⭐⭐⭐ |
+| **单例模式** | 全局唯一实例 | SessionManager, Console, LSP/MCP/PTY Manager | ⭐⭐⭐⭐⭐ |
+| **观察者模式** | 事件订阅/发布 | 日志、监控、ACP 事件、事件总线 | ⭐⭐⭐⭐⭐ |
 | **装饰器模式** | 动态添加功能 | @register_tool, ACPSession | ⭐⭐⭐⭐⭐ |
 | **适配器模式** | 接口转换 | ACPToolAdapter, ACP 类型转换 | ⭐⭐⭐⭐⭐ |
-| **模板方法** | 算法骨架 | Tool.execute | ⭐⭐⭐ |
+| **模板方法** | 算法骨架 | Tool.execute, LSPClient 通信流程 | ⭐⭐⭐⭐ |
+| **对象池** | 复用昂贵对象 | PTYManager 会话池 | ⭐⭐⭐ |
+| **原型模式** | 通过复制创建对象 | 会话分叉 (SessionAdvanced.fork) | ⭐⭐⭐ |
 
 ### 模式选择指南
 
@@ -1712,4 +2285,4 @@ class MySession(Session):
 
 ---
 
-**[下一章：08. CLI 客户端实现](./08-cli-client.md)**
+**[下一章：07. 面试题库](./07-interview-questions.md)**

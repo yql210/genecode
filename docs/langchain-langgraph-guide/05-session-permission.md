@@ -5,7 +5,8 @@
 - [5.1 会话管理](#51-会话管理)
 - [5.2 权限引擎](#52-权限引擎)
 - [5.3 配置系统](#53-配置系统)
-- [5.4 实战案例](#54-实战案例)
+- [5.4 会话高级功能 (Phase 6)](#54-会话高级功能-phase-6)
+- [5.5 实战案例](#55-实战案例)
 
 ---
 
@@ -590,7 +591,567 @@ class ConfigLoader:
 
 ---
 
-## 5.4 实战案例
+## 5.4 会话高级功能 (Phase 6)
+
+### 5.4.1 会话压缩 (Session Compactor)
+
+#### 为什么需要会话压缩？
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                 Token 使用量增长问题                            │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  长会话的 Token 消耗：                                          │
+│  ──────────────────────                                        │
+│  消息数: 100 条                                                 │
+│  平均每条: 150 tokens                                          │
+│  总计: ~15,000 tokens (每次请求都发送全部历史)                  │
+│                                                                 │
+│  问题:                                                          │
+│  - API 调用成本高                                              │
+│  - 响应速度慢                                                   │
+│  - 超出上下文限制                                               │
+│                                                                 │
+│  解决方案: 会话压缩                                             │
+│  ─────────────────                                             │
+│  将旧消息摘要为一条系统消息                                      │
+│  100 条 → 1 条摘要 + 50 条最近消息                              │
+│  ~15,000 tokens → ~8,000 tokens (压缩 47%)                     │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+#### 滑动窗口压缩算法
+
+```python
+# genecode/session/compactor.py
+
+class SessionCompactor:
+    """会话压缩器
+
+    【设计模式】策略模式
+        - message_count: 按消息数量压缩
+        - token_count: 按 Token 数量压缩（预留）
+
+    【技术点】LLM 摘要生成
+        使用 LLM 对历史消息进行智能摘要
+    """
+
+    def __init__(self, llm_provider: "LLMProvider"):
+        self.llm = llm_provider
+
+    async def compact(
+        self,
+        session: Session,
+        keep_recent: int = 50
+    ) -> Session:
+        """压缩会话历史
+
+        【执行流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ Step 1: 检查是否需要压缩                                  ║
+        ║   → if len(messages) <= keep_recent: return              ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 2: 分割消息                                          ║
+        ║   → old = messages[:-keep_recent]                        ║
+        ║   → recent = messages[-keep_recent:]                      ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 3: 生成摘要                                          ║
+        ║   → summary = await self._generate_summary(old)          ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 4: 重建历史                                          ║
+        ║   → summary_msg = Message(role="system", content=summary)║
+        ║   → session.messages = [summary_msg] + recent            ║
+        ╚════════════════════════════════════════════════════════════╝
+        """
+        messages = session.messages
+
+        # Step 1: 检查是否需要压缩
+        if len(messages) <= keep_recent:
+            return session
+
+        # Step 2: 分割消息
+        old_messages = messages[:-keep_recent]
+        recent_messages = messages[-keep_recent:]
+
+        # Step 3: 生成摘要
+        summary = await self._generate_summary(old_messages)
+
+        # Step 4: 重建历史
+        summary_message = Message(
+            role="system",
+            content=f"[会话摘要] {summary}"
+        )
+        session.messages = [summary_message] + recent_messages
+        session.updated_at = Session._now()
+
+        return session
+
+    async def _generate_summary(self, messages: List[Message]) -> str:
+        """生成消息摘要
+
+        【技术点】LLM 摘要生成
+            使用专门的摘要提示词生成简洁摘要
+        """
+        # 格式化消息
+        conversation = "\n".join([
+            f"{msg.role}: {msg.content}"
+            for msg in messages
+        ])
+
+        # 摘要提示词
+        summary_prompt = f"""请将以下对话历史摘要为一段简洁的描述（200字以内）：
+
+{conversation}
+
+摘要要点：
+1. 用户的主要需求
+2. 已完成的工作
+3. 重要的上下文信息
+4. 待解决的问题
+
+摘要："""
+
+        # 调用 LLM 生成摘要
+        response = await self.llm.generate([
+            {"role": "user", "content": summary_prompt}
+        ])
+
+        return response.strip()
+```
+
+#### 使用示例
+
+```python
+from genecode.session.compactor import SessionCompactor
+
+# 创建压缩器
+compactor = SessionCompactor(llm_provider)
+
+# 压缩会话（保留最近 50 条消息）
+await compactor.compact(session, keep_recent=50)
+
+# 检查压缩效果
+print(f"压缩前: 100 条消息")
+print(f"压缩后: {len(session.messages)} 条消息（1 条摘要 + 50 条最近）")
+```
+
+### 5.4.2 会话回滚 (Session Rollback)
+
+#### 回滚场景
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    会话回滚使用场景                              │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  场景 1: AI 生成错误代码                                        │
+│  ─────────────────────────                                      │
+│  用户: "创建一个 API 端点"                                       │
+│  AI: [生成错误的代码]  ← 回滚到这里                             │
+│  用户: "这个代码有问题"                                         │
+│  AI: [尝试修复但失败]                                           │
+│  用户: "回滚到第一条消息，重新开始"                              │
+│                                                                 │
+│  场景 2: 探索不同实现方案                                        │
+│  ─────────────────────────────                                  │
+│  用户: "实现用户认证"                                           │
+│  AI: [方案 A: JWT]  ← 在这里分叉                               │
+│  用户: "试试用 Session 实现"                                    │
+│  AI: [方案 B: Session] (从分叉点开始)                          │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+#### 回滚实现
+
+```python
+# genecode/session/advanced.py
+
+class SessionAdvanced:
+    """会话高级功能
+
+    【设计模式】原型模式
+        通过复制创建新会话（用于分叉）
+    """
+
+    async def revert(
+        self,
+        session: Session,
+        message_id: str
+    ) -> Session:
+        """回滚会话到指定消息
+
+        【执行流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ Step 1: 找到目标消息位置                                   ║
+        ║   → message_index = find_index(message_id)                 ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 2: 删除目标之后的所有消息                             ║
+        ║   → session.messages = messages[:message_index + 1]       ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 3: 更新时间戳                                        ║
+        ║   → session.updated_at = Session._now()                   ║
+        ╚════════════════════════════════════════════════════════════╝
+        """
+        # Step 1: 找到目标消息位置
+        message_index = None
+        for i, msg in enumerate(session.messages):
+            if msg.id == message_id:
+                message_index = i
+                break
+
+        if message_index is None:
+            raise ValueError(f"消息不存在: {message_id}")
+
+        # Step 2: 删除目标之后的所有消息
+        session.messages = session.messages[:message_index + 1]
+        session.updated_at = Session._now()
+
+        return session
+```
+
+### 5.4.3 会话分叉 (Session Fork)
+
+#### 分叉场景
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    会话分叉使用场景                              │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  原会话:                                                        │
+│  ───────                                                        │
+│  msg1: "创建用户认证系统"                                        │
+│  msg2: "使用 JWT 实现"  ← 分叉点                                │
+│  msg3: "生成代码..."                                            │
+│                                                                 │
+│  分叉会话 A (继续 JWT):                                         │
+│  ─────────────────────                                          │
+│  msg1, msg2, msg3 + [继续 JWT 实现]                            │
+│                                                                 │
+│  分叉会话 B (尝试 Session):                                     │
+│  ──────────────────────────                                      │
+│  msg1, msg2 + [使用 Session 实现]                               │
+│                                                                 │
+│  优势:                                                          │
+│  - 保留探索历史                                                 │
+│  - 对比不同方案                                                 │
+│  - 不影响原会话                                                 │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+#### 分叉实现
+
+```python
+class SessionAdvanced:
+    # ... (继续上面的类定义)
+
+    async def fork(self, session: Session) -> Session:
+        """分叉会话
+
+        【设计模式】原型模式
+            复制现有会话创建副本
+
+        【执行流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ Step 1: 复制消息                                           ║
+        ║   → new_messages = session.messages.copy()                ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 2: 创建新会话                                         ║
+        ║   → child = Session(id=uuid(), parent_id=session.id, ...)  ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 3: 注册到管理器                                       ║
+        ║   → session_manager.create_session(...)                    ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 4: 返回新会话                                         ║
+        ║   → return child                                          ║
+        ╚════════════════════════════════════════════════════════════╝
+        """
+        import uuid as uuid_module
+        from genecode.session import get_session_manager
+
+        manager = get_session_manager()
+
+        # Step 1-2: 创建新会话（深拷贝消息）
+        child = Session(
+            id=str(uuid_module.uuid4()),
+            project_path=session.project_path,
+            agent_name=session.agent_name,
+            messages=[msg.model_copy() for msg in session.messages],
+            parent_id=session.id
+        )
+
+        # Step 3: 注册到管理器
+        manager._sessions[child.id] = child
+
+        # Step 4: 返回新会话
+        return child
+```
+
+### 5.4.4 会话分享 (Session Share)
+
+#### 分享功能
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    会话分享架构                                  │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  用户 A (创建者)                    用户 B (访问者)              │
+│      │                                   ▲                      │
+│      ▼                                   │                      │
+│  ┌─────────┐    share_id           ┌─────────┐                 │
+│  │ Session │ ──────────────────► │ Session │                 │
+│  │   A     │                       │   B     │                 │
+│  └─────────┘                       └─────────┘                 │
+│      │                                   │                      │
+│      │ 1. 创建分享                      │ 4. 访问分享           │
+│      ▼                                   │                      │
+│  ┌─────────────────┐                   │                      │
+│  │ ShareDatabase   │                   │                      │
+│  │ (SQLite)        │                   │                      │
+│  │ ┌─────────────┐ │                   │                      │
+│  │ │ share_id    │ │                   │                      │
+│  │ │ session_id  │ │                   │                      │
+│  │ │ expires_at  │ │                   │                      │
+│  │ │ max_access  │ │                   │                      │
+│  │ │ access_count│ │                   │                      │
+│  │ └─────────────┘ │                   │                      │
+│  └─────────────────┘                   │                      │
+│      ▲                                   │                      │
+│      │ 3. 验证分享                       │                      │
+│      └───────────────────────────────────┘                      │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+#### 分享实现
+
+```python
+# genecode/session/share.py
+
+class SessionShareManager:
+    """会话分享管理器
+
+    【设计模式】单例模式
+        全局唯一的分享管理器
+
+    【技术点】aiosqlite 异步数据库
+        使用 aiosqlite 进行异步数据库操作
+    """
+
+    def __init__(self, db_path: str = "~/.genecode/shares.db"):
+        import aiosqlite
+        self.db = ShareDatabase(db_path)
+
+    async def create_share(
+        self,
+        session_id: str,
+        expires_hours: Optional[int] = None,
+        max_access: Optional[int] = None
+    ) -> str:
+        """创建分享链接
+
+        【执行流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ Step 1: 生成分享 ID                                       ║
+        ║   → share_id = str(uuid.uuid4())                          ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 2: 计算过期时间                                       ║
+        ║   → expires_at = now() + timedelta(hours=expires_hours)   ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 3: 插入数据库                                         ║
+        ║   → INSERT INTO shares VALUES (...)                       ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 4: 返回分享 ID                                       ║
+        ║   → return share_id                                       ║
+        ╚════════════════════════════════════════════════════════════╝
+        """
+        share_id = await self.db.create_share(
+            session_id=session_id,
+            expires_hours=expires_hours,
+            max_access=max_access
+        )
+        return share_id
+
+    async def load_session(self, share_id: str) -> Optional[str]:
+        """通过分享 ID 加载会话
+
+        【执行流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ Step 1: 查询数据库                                         ║
+        ║   → session_id = db.get_session_id(share_id)                ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 2: 检查分享有效性                                     ║
+        ║   → if session_id is None: return None                     ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 3: 增加访问计数                                       ║
+        ║   → db.increment_access(share_id)                          ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 4: 加载会话                                           ║
+        ║   → session = session_manager.get(session_id)              ║
+        ╚════════════════════════════════════════════════════════════╝
+        """
+        # Step 1-2: 查询数据库
+        session_id = await self.db.get_session_id(share_id)
+        if session_id is None:
+            return None
+
+        # Step 3: 增加访问计数
+        success = await self.db.increment_access(share_id)
+        if not success:
+            return None  # 已达到最大访问次数或已过期
+
+        # Step 4: 加载会话
+        from genecode.session import get_session_manager
+        manager = get_session_manager()
+        session = manager.get_session(session_id)
+
+        if session:
+            # 创建会话副本（不影响原始会话）
+            return await self._fork_session(session)
+        return None
+
+    async def _fork_session(self, session: Session) -> str:
+        """创建会话副本供分享使用"""
+        from genecode.session.advanced import SessionAdvanced
+        advanced = SessionAdvanced()
+        forked = await advanced.fork(session)
+        return forked.id
+```
+
+#### SQLite 数据库实现
+
+```python
+# genecode/storage/share_db.py
+
+import aiosqlite
+from datetime import datetime, timedelta
+
+class ShareDatabase:
+    """分享数据库
+
+    【技术点】aiosqlite
+        - 异步 SQLite 操作
+        - 避免阻塞主线程
+    """
+
+    def __init__(self, db_path: str):
+        self.db_path = db_path
+
+    async def initialize(self) -> None:
+        """初始化数据库表"""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS shares (
+                    share_id TEXT PRIMARY KEY,
+                    session_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    expires_at TEXT,
+                    max_access INTEGER,
+                    access_count INTEGER DEFAULT 0
+                )
+            """)
+            await db.commit()
+
+    async def create_share(
+        self,
+        session_id: str,
+        expires_hours: Optional[int] = None,
+        max_access: Optional[int] = None
+    ) -> str:
+        """创建分享记录"""
+        import uuid
+        share_id = str(uuid.uuid4())
+
+        created_at = datetime.now().isoformat()
+        expires_at = None
+        if expires_hours:
+            expires_at = (datetime.now() + timedelta(hours=expires_hours)).isoformat()
+
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                "INSERT INTO shares (share_id, session_id, created_at, expires_at, max_access) VALUES (?, ?, ?, ?, ?)",
+                (share_id, session_id, created_at, expires_at, max_access)
+            )
+            await db.commit()
+
+        return share_id
+
+    async def get_session_id(self, share_id: str) -> Optional[str]:
+        """获取分享对应的会话 ID"""
+        async with aiosqlite.connect(self.db_path) as db:
+            cursor = await db.execute(
+                "SELECT session_id, expires_at, max_access, access_count FROM shares WHERE share_id = ?",
+                (share_id,)
+            )
+            row = await cursor.fetchone()
+
+            if row is None:
+                return None
+
+            session_id, expires_at, max_access, access_count = row
+
+            # 检查过期
+            if expires_at:
+                if datetime.now() > datetime.fromisoformat(expires_at):
+                    await self._delete_share(share_id)
+                    return None
+
+            # 检查访问次数
+            if max_access and access_count >= max_access:
+                return None
+
+            return session_id
+
+    async def increment_access(self, share_id: str) -> bool:
+        """增加访问计数"""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                "UPDATE shares SET access_count = access_count + 1 WHERE share_id = ?",
+                (share_id,)
+            )
+            await db.commit()
+            return True
+
+    async def _delete_share(self, share_id: str) -> None:
+        """删除分享记录"""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute("DELETE FROM shares WHERE share_id = ?", (share_id,))
+            await db.commit()
+```
+
+#### 使用示例
+
+```python
+from genecode.session.share import SessionShareManager
+
+share_manager = SessionShareManager()
+
+# 创建分享（24小时有效，最多访问10次）
+share_id = await share_manager.create_share(
+    session_id="abc-123",
+    expires_hours=24,
+    max_access=10
+)
+
+# 用户 A 分享链接给用户 B
+print(f"分享链接: https://genecode.app/share/{share_id}")
+
+# 用户 B 访问分享
+session_id = await share_manager.load_session(share_id)
+if session_id:
+    print(f"成功加载会话: {session_id}")
+else:
+    print("分享链接无效或已过期")
+```
+
+---
+
+## 5.5 实战案例
 
 ### 案例：安全的文件操作
 
@@ -711,6 +1272,12 @@ commands = [
 - 配置优先级如何设计？
 - 如何防止敏感信息泄露？
 - 如何实现配置的热重载？
+
+**[相关文件]**
+- `genecode/session/compactor.py` - 会话压缩器
+- `genecode/session/advanced.py` - 会话回滚和分叉
+- `genecode/session/share.py` - 会话分享管理
+- `genecode/storage/share_db.py` - SQLite 持久化
 
 ---
 
