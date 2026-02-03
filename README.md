@@ -4,19 +4,19 @@
 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
-![Phase](https://img.shields.io/badge/Phase-5%20Plugin%20System-brightgreen.svg)
-![Status](https://img.shields.io/badge/Status-Plugin%20System%20Complete-brightgreen.svg)
-![Tests](https://img.shields.io/badge/Tests-276%20Passing-brightgreen.svg)
+![Phase](https://img.shields.io/badge/Phase-6%20Advanced%20Features-brightgreen.svg)
+![Status](https://img.shields.io/badge/Status-Advanced%20Features%20Complete-brightgreen.svg)
+![Tests](https://img.shields.io/badge/Tests-848%20Passing-brightgreen.svg)
 
 ## 简介
 
 GeneCode 是一个教培性质的企业级 AI 编程代理平台项目。它不仅是一个功能完整的 AI 编程助手，更是一个学习现代 Python 后端开发的教学资源。
 
-**当前状态：Phase 5 插件系统已完成** - 核心功能完整，CLI 客户端功能齐全，ACP REST API 已实现，支持标准协议通信，Bash 命令智能解析已完成，可扩展插件系统已实现。
+**当前状态：Phase 6 高级功能已完成** - 核心功能完整，CLI 客户端功能齐全，ACP REST API 已实现，支持标准协议通信，Bash 命令智能解析已完成，可扩展插件系统已实现，LSP/MCP/PTY 集成已完成，会话高级功能已实现。
 
 ### 核心特性
 
-#### 已实现 (Phase 1-5) ✅
+#### 已实现 (Phase 1-6) ✅
 
 - **LLM 集成** - 支持 Anthropic Claude，流式响应
 - **多代理系统** - 5 种代理类型：build, plan, explore, debug, general
@@ -42,13 +42,37 @@ GeneCode 是一个教培性质的企业级 AI 编程代理平台项目。它不�
   - 工具注册和装饰器
   - 插件管理器
   - 示例插件（Hello World、Git 助手）
+- **LSP 集成** - Language Server Protocol 支持
+  - JSON-RPC 2.0 通信
+  - Python LSP (pylsp) 客户端
+  - 代码诊断、符号查找、自动补全
+  - 单例管理器和对象池
+- **MCP 集成** - Model Context Protocol 双向支持
+  - 客户端模式：调用外部 MCP 工具
+  - 服务器模式：对外暴露 GeneCode 工具
+  - stdio/SSE 传输层
+  - JSON-RPC 2.0 消息协议
+- **PTY 支持** - 伪终端支持交互式命令
+  - ptyprocess 封装
+  - 非阻塞流式输出
+  - 会话管理器
+- **会话高级功能** - 压缩、回滚、分叉、分享
+  - LLM 摘要压缩（滑动窗口算法）
+  - 会话回滚到指定消息
+  - 会话分叉创建副本
+  - SQLite 分享存储（访问限制、过期机制）
+- **命令系统** - 命令注册和执行
+  - 命令注册表
+  - 模板渲染执行器
+- **事件总线** - 发布-订阅事件系统
+  - 异步事件分发
+  - 优先级队列
 
-#### 规划中 (Phase 6+) 🚧
+#### 规划中 (Phase 7+) 🚧
 
 - OpenAI/Google 等多 LLM 提供商支持
 - LangGraph 工作流编排
-- 持久化存储
-- LSP/MCP 集成
+- 持久化存储扩展
 
 ## 快速开始
 
@@ -174,7 +198,7 @@ genecode/
 │   │   ├── agent/         # 代理系统 (BuildAgent/PlanAgent/...)
 │   │   ├── llm/           # LLM 集成 (Anthropic)
 │   │   ├── tool/          # 工具系统
-│   │   │   ├── parser/    # 命令解析器 (Phase 4 新增)
+│   │   │   ├── parser/    # 命令解析器 (Phase 4)
 │   │   │   │   ├── arity.py       # BashArity 元数系统
 │   │   │   │   ├── bash.py        # Tree-sitter 解析器
 │   │   │   │   └── extractor.py   # 访问模式提取器
@@ -183,27 +207,47 @@ genecode/
 │   │   ├── subagent/      # 子代理系统
 │   │   ├── todo/          # TODO 管理系统
 │   │   └── graph/         # LangGraph 工作流
-│   ├── plugin/            # 插件系统 (Phase 5 新增)
+│   ├── extensions/        # 扩展模块 (Phase 6 新增)
+│   │   ├── lsp/           # LSP 集成
+│   │   │   ├── protocol.py    # LSP 协议常量
+│   │   │   ├── client.py      # LSP 客户端基类
+│   │   │   ├── manager.py     # LSP 管理器
+│   │   │   └── python.py      # Python LSP 客户端
+│   │   ├── mcp/           # MCP 集成
+│   │   │   ├── transport.py   # 传输层抽象
+│   │   │   ├── client.py      # MCP 客户端
+│   │   │   ├── server.py      # MCP 服务器
+│   │   │   └── manager.py     # MCP 管理器
+│   │   └── pty/           # PTY 支持
+│   │       ├── session.py     # PTY 会话
+│   │       └── manager.py     # PTY 管理器
+│   ├── plugin/            # 插件系统 (Phase 5)
 │   │   ├── base.py        # 插件基类
 │   │   ├── manager.py     # 插件管理器
 │   │   ├── hooks.py       # 钩子接口
 │   │   ├── tool.py        # 工具基类和装饰器
 │   │   └── context.py     # 插件上下文
-│   ├── session/           # 会话管理 (内存存储)
+│   ├── session/           # 会话管理
+│   │   ├── advanced.py    # 高级功能 (Phase 6)
+│   │   ├── compactor.py   # 会话压缩器 (Phase 6)
+│   │   └── share.py       # 会话分享 (Phase 6)
 │   ├── permission/        # 权限系统 (ALLOW/DENY/ASK)
-│   ├── storage/           # 存储层 (Phase 2)
-│   ├── server/            # Web 服务器 (Phase 2)
-│   └── config/            # 配置管理
+│   ├── storage/           # 存储层
+│   │   └── share_db.py    # SQLite 存储 (Phase 6)
+│   ├── server/            # Web 服务器
+│   ├── command/           # 命令系统 (Phase 6)
+│   └── event/             # 事件总线 (Phase 6)
 ├── client/                # 客户端
 │   └── cli/               # CLI 客户端 (Typer + Rich)
 ├── examples/              # 示例代码
-│   └── plugins/           # 示例插件 (Phase 5 新增)
-├── tests/                 # 测试套件
-│   ├── unit/              # 单元测试 (200+)
-│   ├── core/              # 核心模块测试 (Phase 4 新增)
-│   │   └── tool/          # 工具系统测试
-│   │       └── parser/    # 解析器测试 (23 个测试)
-│   └── plugin/            # 插件系统测试 (Phase 5 新增, 39 个测试)
+│   └── plugins/           # 示例插件
+├── tests/                 # 测试套件 (848 tests)
+│   ├── unit/              # 单元测试
+│   ├── core/              # 核心模块测试
+│   ├── extensions/        # 扩展模块测试 (Phase 6)
+│   ├── session/           # 会话测试 (Phase 6)
+│   ├── plugin/            # 插件系统测试
+│   └── integration/       # 集成测试 (Phase 6)
 └── docs/                  # 文档
     ├── plans/             # 开发计划
     │   ├── phase-01-mvp-core.md         # MVP 核心
@@ -211,7 +255,9 @@ genecode/
     │   ├── phase-03-acp-protocol.md       # ACP 协议
     │   ├── phase-04-bash-parsing.md       # Bash 解析
     │   ├── phase-05-plugin-system.md      # 插件系统
-    │   └── phase-06-advanced-features.md  # 高级功能
+    │   ├── phase-06-advanced-features.md  # 高级功能
+    │   ├── AGILE_WORKFLOW_CHECKLIST.md    # 敏捷流程检查清单
+    │   └── 2025-02-02-phase6-implementation.md  # Phase 6 实施计划
     └── langchain-langgraph-guide/       # LangChain/LangGraph 教程
 ```
 
@@ -362,7 +408,7 @@ def run_command(
 | [Phase 3: ACP 协议](docs/plans/phase-03-acp-protocol.md) | ✅ 完成 | 标准协议兼容 |
 | [Phase 4: Bash 解析](docs/plans/phase-04-bash-parsing.md) | ✅ 完成 | 命令智能解析 |
 | [Phase 5: 插件系统](docs/plans/phase-05-plugin-system.md) | ✅ 完成 | 可扩展插件架构 |
-| [Phase 6: 高级功能](docs/plans/phase-06-advanced-features.md) | ⚪ 规划 | LSP/MCP 集成 |
+| [Phase 6: 高级功能](docs/plans/phase-06-advanced-features.md) | ✅ 完成 | LSP/MCP/PTY 集成 |
 
 详细设计文档：[2025-01-31-genecode-design.md](docs/plans/2025-01-31-genecode-design.md)
 
@@ -375,7 +421,11 @@ def run_command(
 - **数据验证**: Pydantic v2
 - **命令解析**: tree-sitter + tree-sitter-bash
 - **插件系统**: 动态模块加载，钩子系统
-- **测试**: pytest + pytest-asyncio (276 tests)
+- **LSP 集成**: python-lsp-server, JSON-RPC 2.0
+- **MCP 协议**: stdio/SSE 传输, JSON-RPC 2.0
+- **PTY 支持**: ptyprocess
+- **存储**: aiosqlite (SQLite)
+- **测试**: pytest + pytest-asyncio (848 tests, 75% coverage)
 - **代码质量**: black, ruff, mypy
 
 ## 插件系统
