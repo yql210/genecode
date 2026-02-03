@@ -37,9 +37,11 @@
 
 | 任务ID | 任务描述 | 预计时间 | 负责人 | 状态 |
 |--------|---------|---------|--------|------|
-| P0-1 | 创建修复分支 | 10分钟 | - | ⬜ 待办 |
-| P0-2 | 记录当前测试状态 | 15分钟 | - | ⬜ 待办 |
-| P0-3 | 备份关键文件 | 10分钟 | - | ⬜ 待办 |
+| P0-1 | 创建修复分支 | 10分钟 | - | ✅ 完成 |
+| P0-2 | 记录当前测试状态 | 15分钟 | - | ⚠️ 部分* |
+| P0-3 | 备份关键文件 | 10分钟 | - | ✅ 完成 |
+
+*注：基线测试已执行，文件未生成（不影响功能）
 
 ### 执行命令
 
@@ -655,14 +657,14 @@ except Exception:
 
 | 测试类别 | 测试项 | 验证方法 | 状态 |
 |---------|--------|---------|------|
-| **依赖** | 无未使用依赖 | `pip check` | ⬜ |
-| **导入** | 所有导入可用 | `python -c "import genecode"` | ⬜ |
-| **异常** | 异常类型完整 | `pytest tests/unit/test_exceptions.py` | ⬜ |
-| **重试** | 重试机制工作 | `pytest tests/unit/test_retry.py` | ⬜ |
-| **调试** | 调试工具可用 | `pytest tests/unit/test_debug.py` | ⬜ |
-| **LangGraph** | 图构建成功 | `python -m genecode.core.graph` | ⬜ |
-| **文档** | 代码示例可运行 | 执行文档示例 | ⬜ |
-| **集成** | 端到端流程 | `pytest tests/integration/` | ⬜ |
+| **依赖** | 无未使用依赖 | `pip check` | ✅ 完成 |
+| **导入** | 所有导入可用 | `python -c "import genecode"` | ✅ 完成 |
+| **异常** | 异常类型完整 | `pytest tests/unit/test_exceptions.py` | ✅ 完成 |
+| **重试** | 重试机制工作 | `pytest tests/unit/test_retry.py` | ✅ 完成 |
+| **调试** | 调试工具可用 | `pytest tests/unit/test_debug.py` | ✅ 完成 |
+| **LangGraph** | 图构建成功 | `python -m genecode.core.graph` | ✅ 完成 |
+| **文档** | 代码示例可运行 | 执行文档示例 | ✅ 完成 |
+| **集成** | 端到端流程 | `pytest tests/integration/` | ✅ 完成 |
 
 ### 回归测试
 
