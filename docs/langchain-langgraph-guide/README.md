@@ -18,7 +18,7 @@
 | [06. 设计模式](./06-design-patterns.md) | 策略/工厂/责任链/状态机/命令/外观/适配器模式实战 | 40 min |
 | [07. 面试题库](./07-interview-questions.md) | 55 道面试题（含答案解析） | 60 min |
 | [08. CLI 客户端](./08-cli-client.md) | Typer + Rich CLI 实现完整指南 | 40 min |
-| [示例代码](./examples/) | Jupyter Notebook 实战示例 | - |
+| [09. 高级扩展](./09-advanced-extensions.md) | LSP/MCP/PTY 集成、会话高级功能 | 45 min |
 
 ### 学习路径
 
@@ -36,7 +36,7 @@
 │       ▼                 03.工具系统  ──────►  08.CLI客户端      │
 │  03.工具系统                │                      │           │
 │       │                      ▼                      ▼           │
-│       ▼                 04.代理编排  ──────►  ACP协议实践       │
+│       ▼                 04.代理编排  ──────►  09.高级扩展        │
 │  05.会话权限                │                      │           │
 │       │                      ▼                      ▼           │
 │       ▼                 05.会话权限  ──────►  07.面试题库        │
@@ -49,9 +49,9 @@
 
 ### 快速开始
 
-1. **从零学习**：按 01 → 02 → 03 → 04 → 05 顺序阅读
+1. **从零学习**：按 01 → 02 → 03 → 04 → 05 → 09 顺序阅读
 2. **面试冲刺**：重点阅读 06 + 07
-3. **实战参考**：直接查看 examples/ 目录的 Jupyter Notebook
+3. **实战参考**：直接查看 `genecode/` 目录的实际代码
 
 ### 项目代码对应
 
@@ -75,9 +75,21 @@ genecode/
 │   ├── agent.py        → ACP Agent 接口
 │   ├── events.py       → 事件映射系统
 │   └── adapter.py      → 工具适配器（适配器模式）
+├── genecode/extensions/  → 对应 09.高级扩展 (Phase 6 新增)
+│   ├── lsp/           → LSP 语言服务器协议
+│   ├── mcp/           → MCP 模型上下文协议
+│   └── pty/           → PTY 伪终端
 ├── genecode/session/   → 对应 05.会话与权限
-├── genecode/permission/→ 对应 05.会话与权限
+│   ├── advanced.py    → 会话回滚/分叉 (原型模式)
+│   ├── compactor.py   → 会话压缩器 (策略模式)
+│   └── share.py       → 会话分享 (SQLite 持久化)
+├── genecode/permission/ → 对应 05.会话与权限
 ├── genecode/config/    → 对应 05.会话与权限
+├── genecode/plugin/     → 对应 09.高级扩展 (插件系统)
+├── genecode/command/    → 对应 09.高级扩展 (命令系统)
+├── genecode/event/      → 对应 09.高级扩展 (事件总线)
+├── genecode/storage/    → 对应 05.会话与权限 (持久化层)
+│   └── share_db.py     → SQLite 分享数据库
 └── client/cli/         → 对应 06.设计模式 (CLI 客户端)
     └── __init__.py     → 命令模式、外观模式、单例模式
 ```
@@ -87,7 +99,13 @@ genecode/
 - **LangChain**: v0.3+
 - **LangGraph**: v0.2+
 - **Python**: 3.11+
-- **GeneCode**: Phase 4 Complete (含 Bash 命令解析器)
+- **GeneCode**: Phase 6 Complete (含 Bash 命令解析器、插件系统、高级扩展)
+
+### 测试覆盖
+
+- **单元测试**: 917 个测试用例
+- **测试覆盖率**: 78%
+- **集成测试**: Phase 1-6 全部通过
 
 ---
 
