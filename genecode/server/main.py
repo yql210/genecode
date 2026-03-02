@@ -58,7 +58,6 @@ async def lifespan(app: FastAPI):
     # 初始化存储（如果有配置）
     # storage = get_storage_backend()
 
-    logger.info(f"运行模式: {config.environment}")
     logger.info(f"模型: {config.model}")
     logger.info("GeneCode 服务器已启动")
 

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-GeneCode is an educational AI programming agent platform built with Python, LangChain, and LangGraph. It serves as a teaching project with comprehensive Chinese documentation, implementing concepts inspired by [OpenCode](https://github.com/anomalyco/opencode) (a production-grade TypeScript implementation).
+GeneCode is an educational AI programming agent platform built with Python. It serves as a teaching project with comprehensive Chinese documentation, implementing concepts inspired by [OpenCode](https://github.com/anomalyco/opencode) (a production-grade TypeScript implementation).
 
 **Key Characteristics:**
 - Educational project with extensive Chinese comments and documentation
@@ -12,6 +12,8 @@ GeneCode is an educational AI programming agent platform built with Python, Lang
 - Extensible tool system (read, write, bash, glob, grep)
 - Provider-agnostic LLM support (Anthropic, OpenAI planned)
 - CLI client with full educational standard annotations
+
+**Current Git Branch:** `fix/audit-findings`
 
 ## Development Commands
 
@@ -104,6 +106,19 @@ ruff check genecode tests
 
 # Type checking
 mypy genecode
+```
+
+### Web Server
+
+```bash
+# Start FastAPI server
+uvicorn genecode.server.main:app --reload
+
+# With custom host/port
+uvicorn genecode.server.main:app --host 0.0.0.0 --port 8000
+
+# Or run directly
+python -m genecode.server.main
 ```
 
 ## Architecture
@@ -388,19 +403,53 @@ The project follows a 6-phase development plan (see `docs/plans/README.md`):
 5. **Phase 5**: Plugin System ✅ (complete) - Extensible plugin architecture
 6. **Phase 6**: Advanced Features ✅ (complete) - LSP/MCP/PTY integration, session features, command/event systems
 
-**All phases complete!** 🎉 - 917 tests passing, 78% coverage
+**All phases complete!** 🎉 - 945 tests passing, 75% coverage
 
 ## Technology Stack
 
 - **Language**: Python 3.11+
-- **AI Framework**: LangChain + LangGraph
+- **AI Framework**:
+  - Phase 1 (current): Custom agent workflow implementation
+  - Phase 2 (planned): LangChain + LangGraph integration
 - **LLM Providers**: Anthropic (primary), OpenAI (planned)
 - **Web**: FastAPI + Uvicorn + WebSocket
 - **CLI**: Typer + Rich
 - **Data Validation**: Pydantic v2
-- **Testing**: pytest + pytest-asyncio (917 tests, 78% coverage)
+- **Command Parsing**: tree-sitter + tree-sitter-bash
+- **Testing**: pytest + pytest-asyncio (945 tests, 75% coverage)
 - **Code Quality**: black (100 char line length), ruff, mypy
 - **Protocol**: ACP (Agent Client Protocol) REST API
+
+## Development Workflow
+
+- **Package Management**: setuptools with editable installs (`pip install -e .`)
+- **Testing**: pytest with async support and coverage reporting
+- **Code Quality**:
+  - black for formatting (line length: 100)
+  - ruff for linting
+  - mypy for type checking
+- **Git Workflow**:
+  - Default branch: `main` (verify with `git branch --show-current`)
+  - Feature branches: `feature/`, `fix/`, `phase-`
+  - Current branch: `fix/audit-findings`
+
+## LangGraph Integration Status
+
+### Phase 1 (Current Implementation)
+- Uses custom agent workflow in `genecode/core/agent/__init__.py:358-433`
+- Core functionality fully operational
+- Suitable for learning basic agent concepts
+
+### Phase 2 (Planned)
+- Full LangGraph framework integration
+- Visual workflow support (StateGraph)
+- Enhanced state management
+- Support for conditional edges, parallel edges, and advanced features
+
+**To enable Phase 2 features early:**
+```bash
+pip install -e ".[langgraph]"
+```
 
 ## Key Design Patterns
 
@@ -940,5 +989,5 @@ Advanced extensions include 855+ comprehensive tests:
 - `tests/command/test_executor.py` - Command system (20+ tests)
 - `tests/event/test_bus.py` - Event bus (20+ tests)
 
-**Total**: 917 tests passing, 78% coverage
+**Total**: 945 tests passing, 75% coverage
 

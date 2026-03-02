@@ -6,7 +6,7 @@
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![Phase](https://img.shields.io/badge/Phase-6%20Advanced%20Features-brightgreen.svg)
 ![Status](https://img.shields.io/badge/Status-Advanced%20Features%20Complete-brightgreen.svg)
-![Tests](https://img.shields.io/badge/Tests-848%20Passing-brightgreen.svg)
+![Tests](https://img.shields.io/badge/Tests-945%20Passing-brightgreen.svg)
 
 ## 简介
 
@@ -286,7 +286,7 @@ genecode/
 │   └── cli/               # CLI 客户端 (Typer + Rich)
 ├── examples/              # 示例代码
 │   └── plugins/           # 示例插件
-├── tests/                 # 测试套件 (848 tests)
+├── tests/                 # 测试套件 (945 tests)
 │   ├── unit/              # 单元测试
 │   ├── core/              # 核心模块测试
 │   ├── extensions/        # 扩展模块测试 (Phase 6)
@@ -472,7 +472,7 @@ def run_command(
 - **MCP 协议**: stdio/SSE 传输, JSON-RPC 2.0
 - **PTY 支持**: ptyprocess
 - **存储**: aiosqlite (SQLite)
-- **测试**: pytest + pytest-asyncio (917 tests, 78% coverage)
+- **测试**: pytest + pytest-asyncio (945 tests, 75% coverage)
 - **代码质量**: black, ruff, mypy
 
 ## 插件系统
