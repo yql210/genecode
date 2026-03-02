@@ -17,7 +17,7 @@ GeneCode - LLM 集成模块
 
 【提供商支持】
     Phase 1: Anthropic (Claude)
-    Phase 2+: OpenAI, Google, 本地模型
+    Phase 2+: OpenAI, 智谱AI, Google, 本地模型
 
 【相关文件】
     - 使用方: genecode/core/agent/ (代理使用 LLM)
@@ -29,6 +29,14 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 from pydantic import BaseModel, Field
 from datetime import datetime
 import os
+
+# 导入 OpenAI 协议兼容提供商（支持 OpenAI、智谱AI 等）
+# 【技术点】延迟导入注册
+# 提供商在首次使用时动态注册，而不是在模块导入时
+_openai_providers: Dict[str, Any] = {
+    "openai": ("genecode.core.llm.openai", "OpenAIProvider"),
+    "zhipu": ("genecode.core.llm.openai", "ZhipuProvider"),
+}
 
 
 # ============================================================
@@ -347,13 +355,20 @@ class LLMProviderFactory:
         "anthropic": AnthropicProvider,
     }
 
+    # 【技术点】动态加载 OpenAI 协议提供商
+    # 当请求这些提供商时，尝试动态导入
+    _dynamic_providers = {
+        "openai": ("genecode.core.llm.openai", "OpenAIProvider"),
+        "zhipu": ("genecode.core.llm.openai", "ZhipuProvider"),
+    }
+
     @classmethod
     def create(self, provider_type: str, config: Dict[str, Any]) -> LLMProvider:
         """创建提供商实例
 
         Args:
-            provider_type: 提供商类型 ("anthropic" 等)
-            config: 配置字典，包含 api_key、model 等
+            provider_type: 提供商类型 ("anthropic", "openai", "zhipu" 等)
+            config: 配置字典，包含 api_key、model、base_url、timeout 等
 
         Returns:
             LLMProvider: 提供商实例
@@ -362,21 +377,69 @@ class LLMProviderFactory:
             ValueError: 未知的提供商类型
 
         Examples:
+            >>> # Anthropic
             >>> provider = LLMProviderFactory().create(
             ...     "anthropic",
             ...     {"api_key": "...", "model": "claude-sonnet-4"}
             ... )
+            >>>
+            >>> # 智谱AI
+            >>> provider = LLMProviderFactory().create(
+            ...     "zhipu",
+            ...     {
+            ...         "api_key": "...",
+            ...         "model": "glm-4.7",
+            ...         "base_url": "https://open.bigmodel.cn/api/coding/paas/v4"
+            ...     }
+            ... )
         """
+        # 【技术点】动态加载提供商
+        # 首先检查是否已注册
         provider_class = self._providers.get(provider_type)
 
+        # 如果未注册，检查是否为动态提供商
+        if not provider_class and provider_type in self._dynamic_providers:
+            module_name, class_name = self._dynamic_providers[provider_type]
+            try:
+                # 动态导入模块
+                import importlib
+
+                module = importlib.import_module(module_name)
+                provider_class = getattr(module, class_name)
+                # 注册到静态字典中，避免重复导入
+                self._providers[provider_type] = provider_class
+            except (ImportError, AttributeError) as e:
+                raise ValueError(
+                    f"无法加载提供商 '{provider_type}': {e}. "
+                    f"请确保已安装 openai 包: pip install openai"
+                )
+
         if not provider_class:
+            supported = list(self._providers.keys()) + list(self._dynamic_providers.keys())
             raise ValueError(
-                f"未知的提供商类型: {provider_type}. " f"支持的类型: {list(self._providers.keys())}"
+                f"未知的提供商类型: {provider_type}. "
+                f"支持的类型: {supported}"
             )
 
-        return provider_class(
-            api_key=config["api_key"], model=config.get("model", "claude-sonnet-4")
-        )
+        # 【技术点】不同提供商可能需要不同参数
+        # OpenAI/Zhipu 支持额外的 base_url 和 timeout 参数
+        init_params = {"api_key": config["api_key"]}
+
+        # 添加 model 参数（各提供商默认模型不同）
+        if provider_type == "anthropic":
+            init_params["model"] = config.get("model", "claude-sonnet-4")
+        elif provider_type == "openai":
+            init_params["model"] = config.get("model", "gpt-4")
+            init_params["base_url"] = config.get("base_url")
+            init_params["timeout"] = config.get("timeout", 60)
+        elif provider_type == "zhipu":
+            init_params["model"] = config.get("model", "glm-4.7")
+            init_params["base_url"] = config.get("base_url")
+            init_params["timeout"] = config.get("timeout", 60)
+        else:
+            init_params["model"] = config.get("model")
+
+        return provider_class(**init_params)
 
     @classmethod
     def register(cls, name: str, provider_class: type) -> None:

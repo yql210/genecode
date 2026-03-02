@@ -29,6 +29,8 @@ dependencies = [
 
     # LLM 集成 (Phase 1: 直接使用 Anthropic SDK)
     "anthropic>=0.18.0",
+    # OpenAI 协议兼容 (支持 OpenAI、智谱AI、通义千问等)
+    "openai>=1.0.0",
 
     # 数据验证
     "pydantic>=2.0.0",

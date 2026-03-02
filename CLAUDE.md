@@ -10,7 +10,7 @@ GeneCode is an educational AI programming agent platform built with Python. It s
 - Educational project with extensive Chinese comments and documentation
 - Multi-agent architecture with 5 agent types (build, plan, explore, debug, general)
 - Extensible tool system (read, write, bash, glob, grep)
-- Provider-agnostic LLM support (Anthropic, OpenAI planned)
+- Provider-agnostic LLM support (Anthropic, OpenAI, 智谱AI)
 - CLI client with full educational standard annotations
 
 **Current Git Branch:** `fix/audit-findings`
@@ -129,7 +129,7 @@ python -m genecode.server.main
 genecode/
 ├── core/
 │   ├── agent/         # Agent system (5 agent types, AgentFactory)
-│   ├── llm/           # LLM providers (Anthropic, streaming support)
+│   ├── llm/           # LLM providers (Anthropic, OpenAI, 智谱AI, streaming support)
 │   ├── tool/          # Tool system
 │   │   ├── parser/    # Command parser (Phase 4 - complete)
 │   │   │   ├── arity.py       # BashArity system for command prefix generation
@@ -251,8 +251,37 @@ async for chunk in provider.stream(messages):
     print(chunk, end="")
 ```
 
-Supported providers (Phase 1):
-- Anthropic (Claude)
+Supported providers:
+- **Anthropic** (Claude) - `anthropic`
+- **OpenAI** (GPT-4, GPT-3.5) - `openai`
+- **智谱AI** (GLM-4.7, GLM-4.6) - `zhipu`
+
+#### 智谱AI (ZhipuAI) Configuration
+
+智谱AI兼容 OpenAI 协议，只需指定 `base_url`:
+
+```yaml
+# ~/.config/genecode/config.yaml
+model: "zhipu/GLM-4.7"
+
+provider:
+  zhipu:
+    api_key: "${ZHIPUAI_API_KEY}"
+    base_url: "https://open.bigmodel.cn/api/coding/paas/v4"
+    timeout: 60
+```
+
+Or using environment variables:
+```bash
+export ZHIPUAI_API_KEY="your-api-key"
+genecode run -a build "你好，请介绍一下自己"
+```
+
+**Supported ZhipuAI models:**
+- `glm-4.7` (recommended)
+- `glm-4.6`
+- `glm-4.5-air`
+- `glm-4-flash`
 
 ### Agent Types
 
@@ -376,13 +405,31 @@ Config sources (low to high priority):
 2. `./genecode.yaml` - Project config
 3. Environment variables `GENECODE_*`
 
-Example config:
+Example config (Anthropic):
 ```yaml
 model: "anthropic/claude-sonnet-4"
 
 provider:
   anthropic:
     api_key: "${ANTHROPIC_API_KEY}"
+
+permission:
+  bash: "ask"
+  write:
+    patterns:
+      "*.env": "ask"
+      "*": "allow"
+```
+
+Example config (智谱AI/ZhipuAI):
+```yaml
+model: "zhipu/GLM-4.7"
+
+provider:
+  zhipu:
+    api_key: "${ZHIPUAI_API_KEY}"
+    base_url: "https://open.bigmodel.cn/api/coding/paas/v4"
+    timeout: 60
 
 permission:
   bash: "ask"
@@ -411,7 +458,7 @@ The project follows a 6-phase development plan (see `docs/plans/README.md`):
 - **AI Framework**:
   - Phase 1 (current): Custom agent workflow implementation
   - Phase 2 (planned): LangChain + LangGraph integration
-- **LLM Providers**: Anthropic (primary), OpenAI (planned)
+- **LLM Providers**: Anthropic, OpenAI, 智谱AI (ZhipuAI/GLM)
 - **Web**: FastAPI + Uvicorn + WebSocket
 - **CLI**: Typer + Rich
 - **Data Validation**: Pydantic v2
