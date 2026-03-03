@@ -45,6 +45,41 @@ from genecode.config import get_config
 
 
 # ============================================================
+# 模型名称解析 (Model Name Parser)
+# ============================================================
+
+
+def parse_model_name(model: str) -> tuple[str, str]:
+    """解析模型名称
+
+    【功能】从模型名称中提取提供商和模型
+
+    【格式说明】
+        模型名称格式: "provider/model"
+        例如: "zhipu/GLM-4.7" → ("zhipu", "GLM-4.7")
+             "anthropic/claude-sonnet-4" → ("anthropic", "claude-sonnet-4")
+             "glm-4.7" → ("anthropic", "glm-4.7") # 默认提供商
+
+    Args:
+        model: 模型名称字符串
+
+    Returns:
+        tuple[str, str]: (提供商名称, 模型名称)
+
+    Examples:
+        >>> parse_model_name("zhipu/GLM-4.7")
+        ('zhipu', 'GLM-4.7')
+        >>> parse_model_name("glm-4.7")
+        ('anthropic', 'glm-4.7')
+    """
+    if "/" in model:
+        provider, model_name = model.split("/", 1)
+        return provider, model_name
+    # 默认使用 anthropic 提供商（向后兼容）
+    return "anthropic", model
+
+
+# ============================================================
 # 代理状态 (Agent State)
 # ============================================================
 
@@ -338,13 +373,21 @@ class BuildAgent(Agent):
 
         # 获取 LLM 提供商
         config = get_config()
-        provider_config = config.provider.get("anthropic")
+        # 【技术点】解析模型名称获取提供商类型
+        provider_name, model_name = parse_model_name(config.model)
+        provider_config = config.provider.get(provider_name)
         if not provider_config:
-            raise ValueError("未配置 Anthropic 提供商")
+            raise ValueError(f"未配置 {provider_name} 提供商")
 
-        provider = LLMProviderFactory().create(
-            "anthropic", {"api_key": provider_config.api_key, "model": config.model}
-        )
+        # 构建提供商配置
+        provider_kwargs = {"api_key": provider_config.api_key, "model": model_name}
+        # 添加可选参数（base_url, timeout）
+        if hasattr(provider_config, "base_url") and provider_config.base_url:
+            provider_kwargs["base_url"] = provider_config.base_url
+        if hasattr(provider_config, "timeout"):
+            provider_kwargs["timeout"] = provider_config.timeout
+
+        provider = LLMProviderFactory().create(provider_name, provider_kwargs)
 
         # 获取工具列表
         registry = get_tool_registry()
@@ -445,13 +488,21 @@ class PlanAgent(Agent):
 
         # 获取 LLM 提供商
         config = get_config()
-        provider_config = config.provider.get("anthropic")
+        # 【技术点】解析模型名称获取提供商类型
+        provider_name, model_name = parse_model_name(config.model)
+        provider_config = config.provider.get(provider_name)
         if not provider_config:
-            raise ValueError("未配置 Anthropic 提供商")
+            raise ValueError(f"未配置 {provider_name} 提供商")
 
-        provider = LLMProviderFactory().create(
-            "anthropic", {"api_key": provider_config.api_key, "model": config.model}
-        )
+        # 构建提供商配置
+        provider_kwargs = {"api_key": provider_config.api_key, "model": model_name}
+        # 添加可选参数（base_url, timeout）
+        if hasattr(provider_config, "base_url") and provider_config.base_url:
+            provider_kwargs["base_url"] = provider_config.base_url
+        if hasattr(provider_config, "timeout"):
+            provider_kwargs["timeout"] = provider_config.timeout
+
+        provider = LLMProviderFactory().create(provider_name, provider_kwargs)
 
         # 获取只读工具列表
         registry = get_tool_registry()
@@ -551,13 +602,21 @@ class ExploreAgent(Agent):
 
         # 获取 LLM 提供商
         config = get_config()
-        provider_config = config.provider.get("anthropic")
+        # 【技术点】解析模型名称获取提供商类型
+        provider_name, model_name = parse_model_name(config.model)
+        provider_config = config.provider.get(provider_name)
         if not provider_config:
-            raise ValueError("未配置 Anthropic 提供商")
+            raise ValueError(f"未配置 {provider_name} 提供商")
 
-        provider = LLMProviderFactory().create(
-            "anthropic", {"api_key": provider_config.api_key, "model": config.model}
-        )
+        # 构建提供商配置
+        provider_kwargs = {"api_key": provider_config.api_key, "model": model_name}
+        # 添加可选参数（base_url, timeout）
+        if hasattr(provider_config, "base_url") and provider_config.base_url:
+            provider_kwargs["base_url"] = provider_config.base_url
+        if hasattr(provider_config, "timeout"):
+            provider_kwargs["timeout"] = provider_config.timeout
+
+        provider = LLMProviderFactory().create(provider_name, provider_kwargs)
 
         # 获取只读工具列表
         registry = get_tool_registry()
@@ -651,13 +710,21 @@ class DebugAgent(Agent):
 
         # 获取 LLM 提供商
         config = get_config()
-        provider_config = config.provider.get("anthropic")
+        # 【技术点】解析模型名称获取提供商类型
+        provider_name, model_name = parse_model_name(config.model)
+        provider_config = config.provider.get(provider_name)
         if not provider_config:
-            raise ValueError("未配置 Anthropic 提供商")
+            raise ValueError(f"未配置 {provider_name} 提供商")
 
-        provider = LLMProviderFactory().create(
-            "anthropic", {"api_key": provider_config.api_key, "model": config.model}
-        )
+        # 构建提供商配置
+        provider_kwargs = {"api_key": provider_config.api_key, "model": model_name}
+        # 添加可选参数（base_url, timeout）
+        if hasattr(provider_config, "base_url") and provider_config.base_url:
+            provider_kwargs["base_url"] = provider_config.base_url
+        if hasattr(provider_config, "timeout"):
+            provider_kwargs["timeout"] = provider_config.timeout
+
+        provider = LLMProviderFactory().create(provider_name, provider_kwargs)
 
         # 获取工具列表
         registry = get_tool_registry()
@@ -758,13 +825,21 @@ class GeneralAgent(Agent):
 
         # 获取 LLM 提供商
         config = get_config()
-        provider_config = config.provider.get("anthropic")
+        # 【技术点】解析模型名称获取提供商类型
+        provider_name, model_name = parse_model_name(config.model)
+        provider_config = config.provider.get(provider_name)
         if not provider_config:
-            raise ValueError("未配置 Anthropic 提供商")
+            raise ValueError(f"未配置 {provider_name} 提供商")
 
-        provider = LLMProviderFactory().create(
-            "anthropic", {"api_key": provider_config.api_key, "model": config.model}
-        )
+        # 构建提供商配置
+        provider_kwargs = {"api_key": provider_config.api_key, "model": model_name}
+        # 添加可选参数（base_url, timeout）
+        if hasattr(provider_config, "base_url") and provider_config.base_url:
+            provider_kwargs["base_url"] = provider_config.base_url
+        if hasattr(provider_config, "timeout"):
+            provider_kwargs["timeout"] = provider_config.timeout
+
+        provider = LLMProviderFactory().create(provider_name, provider_kwargs)
 
         # 获取所有工具列表
         registry = get_tool_registry()
