@@ -14,10 +14,34 @@ GeneCode - 代理系统模块
 【设计模式】
     - 策略模式: 不同代理有不同的行为策略
     - 状态机模式: LangGraph 工作流
+    - 模板方法模式: 基类定义工作流，子类定制行为
 
 【代理类型】
     Phase 1: build (默认，完全访问权限)
-    Phase 2+: plan, explore, debug
+    Phase 2+: plan, explore, debug, general
+
+【设计决策】为什么有 5 个代理而不是更少
+    原因 1: 专一职责原则 - 每个代理专注于特定任务类型
+    原因 2: 权限分离 - 不同代理有不同的权限需求
+    原因 3: 提示词优化 - 针对特定任务的系统提示词更有效
+    原因 4: 用户体验 - 用户可以选择适合当前任务的代理
+    原因 5: 可扩展性 - 易于添加新的专用代理
+
+    对比方案: 单一代理 + 动态权限
+    缺点: 提示词复杂、权限判断困难、难以优化特定任务
+
+【设计决策】为什么用策略模式而不是单一代理
+    原因 1: 行为差异大 - plan 只读 vs build 读写
+    原因 2: 工具限制 - explore 只用搜索工具
+    原因 3: 权限固定 - 代理类型决定权限策略
+    原因 4: 易于测试 - 每个代理可独立测试
+    原因 5: 代码清晰 - 不同行为在不同类中
+
+【设计决策】重构后提取公共方法到基类
+    原因 1: 消除重复 - 5 个代理有相同的 LLM 初始化代码（75+ 行）
+    原因 2: 易于维护 - LLM 配置变更只需修改基类
+    原因 3: 强制一致性 - 所有代理使用相同的 LLM 调用模式
+    原因 4: 简化子类 - 新增代理只需覆盖 _get_tools()
 
 【相关文件】
     - LLM: genecode/core/llm/
@@ -235,6 +259,127 @@ class Agent(ABC):
 
         return messages
 
+    def _create_llm_provider(self) -> Any:
+        """创建 LLM 提供商实例
+
+        【设计决策】为什么提取为独立方法
+            - 避免代码重复：5 个代理类都有相同的初始化代码
+            - 集中配置：LLM 配置变更只需修改一处
+            - 易于测试：可以独立测试 LLM 创建逻辑
+
+        【技术点】配置解析
+            从模型名称中提取提供商类型和模型名称
+            例如: "zhipu/GLM-4.7" → provider="zhipu", model="GLM-4.7"
+
+        Returns:
+            LLMProvider: LLM 提供商实例
+
+        Raises:
+            ValueError: 提供商配置不存在时
+
+        See Also:
+            - parse_model_name: genecode/core/agent/__init__.py:52
+            - LLMProviderFactory: genecode/core/llm/factory.py
+        """
+        config = get_config()
+
+        # 【技术点】解析模型名称获取提供商类型
+        provider_name, model_name = parse_model_name(config.model)
+        provider_config = config.provider.get(provider_name)
+
+        if not provider_config:
+            raise ValueError(f"未配置 {provider_name} 提供商")
+
+        # 构建提供商配置
+        provider_kwargs = {"api_key": provider_config.api_key, "model": model_name}
+
+        # 添加可选参数（base_url, timeout）
+        if hasattr(provider_config, "base_url") and provider_config.base_url:
+            provider_kwargs["base_url"] = provider_config.base_url
+        if hasattr(provider_config, "timeout"):
+            provider_kwargs["timeout"] = provider_config.timeout
+
+        return LLMProviderFactory().create(provider_name, provider_kwargs)
+
+    def _get_tools(self) -> List[str]:
+        """获取代理可用的工具列表
+
+        【设计模式】模板方法模式 (Template Method Pattern)
+            基类定义工具获取的接口，子类根据自身权限返回不同工具
+
+        【默认实现】返回所有工具
+            子类可以覆盖此方法以限制可用工具
+
+        Returns:
+            List[str]: 工具名称列表
+
+        Examples:
+            >>> BuildAgent()._get_tools()  # 返回所有工具
+            ['read', 'write', 'bash', 'glob', 'grep']
+            >>> PlanAgent()._get_tools()   # 只返回只读工具
+            ['read', 'glob', 'grep']
+        """
+        registry = get_tool_registry()
+        return registry.list_tools()
+
+    async def _run_llm(
+        self, session: Session, messages: List[LLMessage]
+    ) -> AsyncIterator[Chunk]:
+        """运行 LLM 并处理工具调用
+
+        【设计决策】为什么提取为独立方法
+            - 统一处理流程：所有代理使用相同的 LLM 调用逻辑
+            - 减少重复：避免在每个代理的 run() 中重复相同代码
+            - 易于扩展：添加新功能（如流式处理）只需修改一处
+
+        【执行流程】
+        ╔════════════════════════════════════════════════════════════╗
+        ║ Step 1: 创建 LLM 提供商                                     ║
+        ║   → provider = self._create_llm_provider()                 ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 2: 获取工具列表                                        ║
+        ║   → tools = self._get_tools()                              ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 3: 调用 LLM 生成响应                                    ║
+        ║   → async for chunk in provider.generate(...)              ║
+        ╠════════════════════════════════════════════════════════════╣
+        ║ Step 4: 处理文本和工具调用                                  ║
+        ║   → text chunks: 直接 yield                                ║
+        ║   → tool calls: 执行工具并继续                              ║
+        ╚════════════════════════════════════════════════════════════╝
+
+        【技术点】异步生成器
+            使用 'async for' 和 'yield' 实现流式输出
+            Python 3.11+ 不允许异步生成器有返回值
+
+        Args:
+            session: 会话对象
+            messages: LLM 消息列表
+
+        Yields:
+            Chunk: 响应块（用于流式输出）
+        """
+        # Step 1: 创建 LLM 提供商
+        provider = self._create_llm_provider()
+
+        # Step 2: 获取工具列表
+        registry = get_tool_registry()
+        tool_names = self._get_tools()
+        tool_objects = [registry.get(t) for t in tool_names if registry.get(t)]
+
+        # Step 3 & 4: 调用 LLM 并处理响应
+        async for chunk in provider.generate(messages, tool_objects):
+            # 处理文本内容 - 直接 yield 给调用者
+            if chunk.type == "text":
+                yield chunk
+
+            # 处理工具调用 - 执行工具但不 yield 结果
+            # 工具结果会自动添加到 LLM 上下文中
+            elif chunk.type == "tool_call":
+                await self._handle_tool_call(
+                    session, chunk.tool_name, chunk.tool_args or {}
+                )
+
     async def _handle_tool_call(
         self, session: Session, tool_name: str, tool_args: Dict[str, Any]
     ) -> str:
@@ -371,47 +516,17 @@ class BuildAgent(Agent):
         # 准备 LLM 消息
         messages = self._prepare_messages(session)
 
-        # 获取 LLM 提供商
-        config = get_config()
-        # 【技术点】解析模型名称获取提供商类型
-        provider_name, model_name = parse_model_name(config.model)
-        provider_config = config.provider.get(provider_name)
-        if not provider_config:
-            raise ValueError(f"未配置 {provider_name} 提供商")
+        # 【设计决策】使用基类的 _run_llm 方法
+        #   - 消除重复代码：LLM 初始化逻辑统一在基类
+        #   - 简化子类：子类只需处理会话级别的逻辑
+        #   - 易于维护：LLM 调用变更只需修改基类
 
-        # 构建提供商配置
-        provider_kwargs = {"api_key": provider_config.api_key, "model": model_name}
-        # 添加可选参数（base_url, timeout）
-        if hasattr(provider_config, "base_url") and provider_config.base_url:
-            provider_kwargs["base_url"] = provider_config.base_url
-        if hasattr(provider_config, "timeout"):
-            provider_kwargs["timeout"] = provider_config.timeout
-
-        provider = LLMProviderFactory().create(provider_name, provider_kwargs)
-
-        # 获取工具列表
-        registry = get_tool_registry()
-        tools = registry.list_tools()
-        tool_objects = [registry.get(t) for t in tools]
-        tool_objects = [t for t in tool_objects if t is not None]
-
-        # 调用 LLM
+        # 调用 LLM 并处理响应
         full_response = ""
-        tool_results = []
-
-        async for chunk in provider.generate(messages, tool_objects):
-            # 处理文本内容
+        async for chunk in self._run_llm(session, messages):
             if chunk.type == "text":
                 full_response += chunk.content
                 yield chunk
-
-            # 处理工具调用
-            elif chunk.type == "tool_call":
-                # 执行工具
-                result = await self._handle_tool_call(
-                    session, chunk.tool_name, chunk.tool_args or {}
-                )
-                tool_results.append(result)
 
         # 添加助手消息到会话
         session.add_message(Message(role="assistant", content=full_response))
@@ -463,6 +578,19 @@ class PlanAgent(Agent):
         )
         super().__init__(config)
 
+    def _get_tools(self) -> List[str]:
+        """获取 Plan 代理可用的工具
+
+        【设计决策】为什么限制工具列表
+            - Plan 代理是只读的，不应该有写入或执行权限
+            - 通过限制工具而不是权限检查来提高效率
+            - LLM 看不到这些工具，就不会尝试使用
+
+        Returns:
+            List[str]: 只读工具列表
+        """
+        return ["read", "glob", "grep"]
+
     async def run(self, session_id: str, user_message: str) -> AsyncIterator[Chunk]:
         """运行代理
 
@@ -486,41 +614,12 @@ class PlanAgent(Agent):
         # 准备 LLM 消息
         messages = self._prepare_messages(session)
 
-        # 获取 LLM 提供商
-        config = get_config()
-        # 【技术点】解析模型名称获取提供商类型
-        provider_name, model_name = parse_model_name(config.model)
-        provider_config = config.provider.get(provider_name)
-        if not provider_config:
-            raise ValueError(f"未配置 {provider_name} 提供商")
-
-        # 构建提供商配置
-        provider_kwargs = {"api_key": provider_config.api_key, "model": model_name}
-        # 添加可选参数（base_url, timeout）
-        if hasattr(provider_config, "base_url") and provider_config.base_url:
-            provider_kwargs["base_url"] = provider_config.base_url
-        if hasattr(provider_config, "timeout"):
-            provider_kwargs["timeout"] = provider_config.timeout
-
-        provider = LLMProviderFactory().create(provider_name, provider_kwargs)
-
-        # 获取只读工具列表
-        registry = get_tool_registry()
-        read_only_tools = ["read", "glob", "grep"]
-        tool_objects = [registry.get(t) for t in read_only_tools if registry.get(t)]
-
-        # 调用 LLM
+        # 调用 LLM 并处理响应
         full_response = ""
-
-        async for chunk in provider.generate(messages, tool_objects):
+        async for chunk in self._run_llm(session, messages):
             if chunk.type == "text":
                 full_response += chunk.content
                 yield chunk
-            elif chunk.type == "tool_call":
-                result = await self._handle_tool_call(
-                    session, chunk.tool_name, chunk.tool_args or {}
-                )
-                # 对于 plan 代理，工具结果会作为上下文
 
         # 添加助手消息到会话
         session.add_message(Message(role="assistant", content=full_response))
@@ -577,6 +676,19 @@ class ExploreAgent(Agent):
         )
         super().__init__(config)
 
+    def _get_tools(self) -> List[str]:
+        """获取 Explore 代理可用的工具
+
+        【设计决策】为什么限制工具列表
+            - Explore 代理专注于快速分析，不需要写入权限
+            - glob 和 grep 是最高效的代码搜索工具
+            - 限制工具范围可以减少 LLM 的决策负担
+
+        Returns:
+            List[str]: 只读工具列表
+        """
+        return ["read", "glob", "grep"]
+
     async def run(self, session_id: str, user_message: str) -> AsyncIterator[Chunk]:
         """运行代理
 
@@ -600,40 +712,12 @@ class ExploreAgent(Agent):
         # 准备 LLM 消息
         messages = self._prepare_messages(session)
 
-        # 获取 LLM 提供商
-        config = get_config()
-        # 【技术点】解析模型名称获取提供商类型
-        provider_name, model_name = parse_model_name(config.model)
-        provider_config = config.provider.get(provider_name)
-        if not provider_config:
-            raise ValueError(f"未配置 {provider_name} 提供商")
-
-        # 构建提供商配置
-        provider_kwargs = {"api_key": provider_config.api_key, "model": model_name}
-        # 添加可选参数（base_url, timeout）
-        if hasattr(provider_config, "base_url") and provider_config.base_url:
-            provider_kwargs["base_url"] = provider_config.base_url
-        if hasattr(provider_config, "timeout"):
-            provider_kwargs["timeout"] = provider_config.timeout
-
-        provider = LLMProviderFactory().create(provider_name, provider_kwargs)
-
-        # 获取只读工具列表
-        registry = get_tool_registry()
-        read_only_tools = ["read", "glob", "grep"]
-        tool_objects = [registry.get(t) for t in read_only_tools if registry.get(t)]
-
-        # 调用 LLM
+        # 调用 LLM 并处理响应
         full_response = ""
-
-        async for chunk in provider.generate(messages, tool_objects):
+        async for chunk in self._run_llm(session, messages):
             if chunk.type == "text":
                 full_response += chunk.content
                 yield chunk
-            elif chunk.type == "tool_call":
-                result = await self._handle_tool_call(
-                    session, chunk.tool_name, chunk.tool_args or {}
-                )
 
         # 添加助手消息到会话
         session.add_message(Message(role="assistant", content=full_response))
@@ -708,43 +792,12 @@ class DebugAgent(Agent):
         # 准备 LLM 消息
         messages = self._prepare_messages(session)
 
-        # 获取 LLM 提供商
-        config = get_config()
-        # 【技术点】解析模型名称获取提供商类型
-        provider_name, model_name = parse_model_name(config.model)
-        provider_config = config.provider.get(provider_name)
-        if not provider_config:
-            raise ValueError(f"未配置 {provider_name} 提供商")
-
-        # 构建提供商配置
-        provider_kwargs = {"api_key": provider_config.api_key, "model": model_name}
-        # 添加可选参数（base_url, timeout）
-        if hasattr(provider_config, "base_url") and provider_config.base_url:
-            provider_kwargs["base_url"] = provider_config.base_url
-        if hasattr(provider_config, "timeout"):
-            provider_kwargs["timeout"] = provider_config.timeout
-
-        provider = LLMProviderFactory().create(provider_name, provider_kwargs)
-
-        # 获取工具列表
-        registry = get_tool_registry()
-        tools = registry.list_tools()
-        tool_objects = [registry.get(t) for t in tools]
-        tool_objects = [t for t in tool_objects if t is not None]
-
-        # 调用 LLM
+        # 调用 LLM 并处理响应
         full_response = ""
-        tool_results = []
-
-        async for chunk in provider.generate(messages, tool_objects):
+        async for chunk in self._run_llm(session, messages):
             if chunk.type == "text":
                 full_response += chunk.content
                 yield chunk
-            elif chunk.type == "tool_call":
-                result = await self._handle_tool_call(
-                    session, chunk.tool_name, chunk.tool_args or {}
-                )
-                tool_results.append(result)
 
         # 添加助手消息到会话
         session.add_message(Message(role="assistant", content=full_response))
@@ -823,43 +876,12 @@ class GeneralAgent(Agent):
         # 准备 LLM 消息
         messages = self._prepare_messages(session)
 
-        # 获取 LLM 提供商
-        config = get_config()
-        # 【技术点】解析模型名称获取提供商类型
-        provider_name, model_name = parse_model_name(config.model)
-        provider_config = config.provider.get(provider_name)
-        if not provider_config:
-            raise ValueError(f"未配置 {provider_name} 提供商")
-
-        # 构建提供商配置
-        provider_kwargs = {"api_key": provider_config.api_key, "model": model_name}
-        # 添加可选参数（base_url, timeout）
-        if hasattr(provider_config, "base_url") and provider_config.base_url:
-            provider_kwargs["base_url"] = provider_config.base_url
-        if hasattr(provider_config, "timeout"):
-            provider_kwargs["timeout"] = provider_config.timeout
-
-        provider = LLMProviderFactory().create(provider_name, provider_kwargs)
-
-        # 获取所有工具列表
-        registry = get_tool_registry()
-        tools = registry.list_tools()
-        tool_objects = [registry.get(t) for t in tools]
-        tool_objects = [t for t in tool_objects if t is not None]
-
-        # 调用 LLM
+        # 调用 LLM 并处理响应
         full_response = ""
-        tool_results = []
-
-        async for chunk in provider.generate(messages, tool_objects):
+        async for chunk in self._run_llm(session, messages):
             if chunk.type == "text":
                 full_response += chunk.content
                 yield chunk
-            elif chunk.type == "tool_call":
-                result = await self._handle_tool_call(
-                    session, chunk.tool_name, chunk.tool_args or {}
-                )
-                tool_results.append(result)
 
         # 添加助手消息到会话
         session.add_message(Message(role="assistant", content=full_response))
