@@ -79,7 +79,7 @@ Documentation = "https://github.com/genecode/genecode/docs"
 Repository = "https://github.com/genecode/genecode"
 
 [tool.setuptools]
-packages = ["genecode", "genecode.acp", "client"]
+packages = ["genecode", "genecode.*", "client", "client.cli"]
 
 [tool.black]
 line-length = 100
