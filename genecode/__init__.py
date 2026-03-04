@@ -73,3 +73,16 @@ __all__ = [
     "ToolOutput",
     "get_tool_registry",
 ]
+
+# ============================================================
+# 工具自动注册 (Tool Auto-Registration)
+# ============================================================
+# 【技术点】延迟导入 (Lazy Import)
+# 在模块完全初始化后导入工具，避免循环依赖
+# 这样确保当 genecode 包被导入时，所有核心工具都已注册
+#
+# 【设计决策】为什么在这里导入而不是在 __init__.py 中
+# 原因 1: 避免循环导入 - tool 模块依赖基类，工具也依赖基类
+# 原因 2: 统一入口 - 所有导入 genecode 的地方都会自动注册工具
+# 原因 3: 可预测性 - 工具在顶层导入后立即可用
+from genecode.core.tool.tools import ReadTool, WriteTool, BashTool, GlobTool, GrepTool

@@ -158,7 +158,8 @@ class OpenAIProvider(LLMProvider):
         # Step 4 & 5: 流式返回响应
         # 【技术点】OpenAI 的工具调用是流式构建的
         # 需要累积 tool_calls 片段
-        accumulated_tool_calls: Dict[str, Dict[str, Any]] = {}
+        accumulated_tool_calls: List[Dict[str, Any]] = []
+        index_to_call_id: Dict[int, str] = {}
 
         async for chunk in response:
             delta = chunk.choices[0].delta
@@ -175,20 +176,27 @@ class OpenAIProvider(LLMProvider):
 
                     if call_id:
                         # 新的工具调用
-                        accumulated_tool_calls[call_id] = {
+                        new_call = {
+                            "id": call_id,
                             "name": tool_call.function.name if tool_call.function.name else "",
                             "arguments": "",
                         }
-                    elif index is not None:
-                        # 累积参数片段
-                        for cid, data in accumulated_tool_calls.items():
-                            if tool_call.function.arguments:
-                                data["arguments"] += tool_call.function.arguments
-                            if tool_call.function.name:
-                                data["name"] = tool_call.function.name
+                        accumulated_tool_calls.append(new_call)
+                        index_to_call_id[index] = call_id
+                    elif index is not None and index in index_to_call_id:
+                        # 累积参数片段到对应的工具调用
+                        call_id = index_to_call_id[index]
+                        # 找到对应的工具调用并更新
+                        for tc in accumulated_tool_calls:
+                            if tc["id"] == call_id:
+                                if tool_call.function.arguments:
+                                    tc["arguments"] += tool_call.function.arguments
+                                if tool_call.function.name and not tc["name"]:
+                                    tc["name"] = tool_call.function.name
+                                break
 
         # 发送完整的工具调用
-        for call_id, data in accumulated_tool_calls.items():
+        for data in accumulated_tool_calls:
             # 【技术点】解析 JSON 字符串为字典
             import json
 

@@ -367,18 +367,56 @@ class Agent(ABC):
         tool_names = self._get_tools()
         tool_objects = [registry.get(t) for t in tool_names if registry.get(t)]
 
-        # Step 3 & 4: 调用 LLM 并处理响应
-        async for chunk in provider.generate(messages, tool_objects):
-            # 处理文本内容 - 直接 yield 给调用者
-            if chunk.type == "text":
-                yield chunk
+        # Step 3 & 4: 调用 LLM 并处理响应（支持多轮工具调用）
+        # 【技术点】多轮对话循环
+        # LLM 可能需要调用多个工具，每次工具调用后需要将结果送回给 LLM
+        max_iterations = 10  # 防止无限循环
+        iteration = 0
 
-            # 处理工具调用 - 执行工具但不 yield 结果
-            # 工具结果会自动添加到 LLM 上下文中
-            elif chunk.type == "tool_call":
-                await self._handle_tool_call(
-                    session, chunk.tool_name, chunk.tool_args or {}
+        while iteration < max_iterations:
+            iteration += 1
+
+            # 收集这一轮的所有 chunks
+            current_response = ""
+            tool_calls_this_round = []
+
+            async for chunk in provider.generate(messages, tool_objects):
+                # 处理文本内容
+                if chunk.type == "text":
+                    # 跳过空的心跳包（is_last=True 的空文本）
+                    if chunk.content or not chunk.is_last:
+                        current_response += chunk.content
+                        yield chunk
+
+                # 处理工具调用 - 收集而不是立即执行
+                elif chunk.type == "tool_call":
+                    tool_calls_this_round.append((chunk.tool_name, chunk.tool_args or {}))
+
+            # 如果没有工具调用，退出循环
+            if not tool_calls_this_round:
+                # 【关键修复】将助手响应添加到消息历史
+                # 这样会话可以正确记录对话
+                if current_response:
+                    messages.append(LLMessage(role="assistant", content=current_response))
+                break
+
+            # 【关键修复】先将助手的响应添加到消息
+            # 这样 LLM 知道它之前说了什么
+            if current_response:
+                messages.append(LLMessage(role="assistant", content=current_response))
+
+            # 执行所有工具调用
+            for tool_name, tool_args in tool_calls_this_round:
+                tool_result = await self._handle_tool_call(
+                    session, tool_name, tool_args
                 )
+
+                # 【关键修复】使用工具专用的消息格式
+                # 不同 LLM 提供商对工具结果格式要求不同
+                # 这里使用通用格式：将工具调用和结果作为用户消息
+                import json
+                tool_call_msg = f"Tool {tool_name} returned:\n{tool_result}"
+                messages.append(LLMessage(role="user", content=tool_call_msg))
 
     async def _handle_tool_call(
         self, session: Session, tool_name: str, tool_args: Dict[str, Any]
