@@ -13,7 +13,7 @@ GeneCode is an educational AI programming agent platform built with Python. It s
 - Provider-agnostic LLM support (Anthropic, OpenAI, 智谱AI)
 - CLI client with full educational standard annotations
 
-**Current Git Branch:** `fix/audit-findings`
+**Current Git Branch:** `master`
 
 ## Development Commands
 
@@ -450,7 +450,7 @@ The project follows a 6-phase development plan (see `docs/plans/README.md`):
 5. **Phase 5**: Plugin System ✅ (complete) - Extensible plugin architecture
 6. **Phase 6**: Advanced Features ✅ (complete) - LSP/MCP/PTY integration, session features, command/event systems
 
-**All phases complete!** 🎉 - 945 tests passing, 75% coverage
+**All phases complete!** 🎉 - 959 tests passing, 75% coverage
 
 ## Technology Stack
 
@@ -463,7 +463,7 @@ The project follows a 6-phase development plan (see `docs/plans/README.md`):
 - **CLI**: Typer + Rich
 - **Data Validation**: Pydantic v2
 - **Command Parsing**: tree-sitter + tree-sitter-bash
-- **Testing**: pytest + pytest-asyncio (945 tests, 75% coverage)
+- **Testing**: pytest + pytest-asyncio (959 tests, 75% coverage)
 - **Code Quality**: black (100 char line length), ruff, mypy
 - **Protocol**: ACP (Agent Client Protocol) REST API
 
@@ -1036,5 +1036,5 @@ Advanced extensions include 855+ comprehensive tests:
 - `tests/command/test_executor.py` - Command system (20+ tests)
 - `tests/event/test_bus.py` - Event bus (20+ tests)
 
-**Total**: 945 tests passing, 75% coverage
+**Total**: 959 tests passing, 75% coverage
 
