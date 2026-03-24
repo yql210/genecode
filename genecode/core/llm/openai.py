@@ -24,6 +24,9 @@ GeneCode - OpenAI 协议兼容提供商
 
 from typing import Any, AsyncIterator, Dict, List, Optional
 from genecode.core.llm import LLMessage, Chunk, LLMProvider
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 # ============================================================
@@ -139,15 +142,18 @@ class OpenAIProvider(LLMProvider):
         """
         # Step 1: 转换消息格式
         api_messages = [m.to_dict() for m in messages]
+        logger.debug(f"OpenAI Provider: 准备调用 API, 模型={self.model}, 消息数={len(messages)}")
 
         # Step 2: 构建工具定义
         tools_list = self._build_tools(tools)
+        logger.debug(f"OpenAI Provider: 工具列表 = {[t['function']['name'] for t in tools_list] if tools_list else []}")
 
         # 【技术点】工具调用参数名不同
         # OpenAI 使用 "tools"，智谱AI使用 "functions" (兼容性处理)
         tools_param = "tools" if tools_list else None
 
         # Step 3: 调用 OpenAI 兼容 API
+        logger.debug(f"OpenAI Provider: 开始流式调用 API...")
         response = await self.client.chat.completions.create(
             model=self.model,
             messages=api_messages,
@@ -170,16 +176,19 @@ class OpenAIProvider(LLMProvider):
 
             # 处理工具调用
             if delta.tool_calls:
+                logger.debug(f"OpenAI Provider: 收到工具调用片段: {delta.tool_calls}")
                 for tool_call in delta.tool_calls:
                     call_id = tool_call.id
                     index = tool_call.index
 
                     if call_id:
                         # 新的工具调用
+                        # 【修复】智谱AI 可能在同一个 chunk 中返回完整的工具调用
+                        # 所以需要同时处理 arguments
                         new_call = {
                             "id": call_id,
                             "name": tool_call.function.name if tool_call.function.name else "",
-                            "arguments": "",
+                            "arguments": tool_call.function.arguments if tool_call.function.arguments else "",
                         }
                         accumulated_tool_calls.append(new_call)
                         index_to_call_id[index] = call_id
@@ -196,12 +205,14 @@ class OpenAIProvider(LLMProvider):
                                 break
 
         # 发送完整的工具调用
+        logger.debug(f"OpenAI Provider: 累积了 {len(accumulated_tool_calls)} 个工具调用")
         for data in accumulated_tool_calls:
             # 【技术点】解析 JSON 字符串为字典
             import json
 
             try:
                 args = json.loads(data["arguments"]) if data["arguments"] else {}
+                logger.debug(f"OpenAI Provider: 发送工具调用 chunk: {data['name']}, args={args}")
                 yield Chunk(
                     type="tool_call",
                     tool_name=data["name"],
@@ -210,6 +221,7 @@ class OpenAIProvider(LLMProvider):
                 )
             except json.JSONDecodeError:
                 # JSON 解析失败，传递原始字符串
+                logger.warning(f"OpenAI Provider: JSON 解析失败: {data['arguments']}")
                 yield Chunk(
                     type="tool_call",
                     tool_name=data["name"],
@@ -218,6 +230,7 @@ class OpenAIProvider(LLMProvider):
                 )
 
         # 发送结束标记
+        logger.debug("OpenAI Provider: 流式响应完成")
         yield Chunk(type="text", content="", is_last=True)
 
     def _build_tools(self, tools: List[Any]) -> List[Dict]:

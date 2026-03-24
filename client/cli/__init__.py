@@ -766,6 +766,25 @@ def main():
         请安装以下依赖:
           pip install typer rich
     """
+    # 【调试日志配置】支持通过环境变量启用调试输出
+    # 使用方式: GENECODE_DEBUG=1 genecode run
+    # 或者: GENECODE_LOG_LEVEL=DEBUG genecode run
+    import logging
+    import os
+
+    log_level = os.environ.get("GENECODE_LOG_LEVEL", "WARNING")
+    if os.environ.get("GENECODE_DEBUG"):
+        log_level = "DEBUG"
+
+    logging.basicConfig(
+        level=getattr(logging, log_level.upper(), logging.WARNING),
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        force=True,  # 强制重新配置
+    )
+
+    logger = logging.getLogger("genecode")
+    logger.setLevel(getattr(logging, log_level.upper(), logging.WARNING))
+
     if not has_deps:
         print("错误: 缺少必要的依赖包")
         print()
