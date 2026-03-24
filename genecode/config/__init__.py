@@ -240,20 +240,27 @@ class ConfigLoader:
             >>> 结果: {"a": {"x": 1, "y": 3, "z": 4}}
         """
 
-        def deep_merge(base: Dict, update: Dict) -> Dict:
-            """深度递归合并"""
-            result = base.copy()
-            for key, value in update.items():
+        # ===== 定义内部递归函数 =====
+        def deep_merge(base: Dict, update: Dict) -> Dict:  # 定义一个函数，接收两个字典，返回合并后的字典
+            """深度递归合并"""  # 函数的文档字符串，说明这个函数的作用
+            result = base.copy()  # 复制 base 字典，避免修改原字典；base.copy() 创建一个新字典
+            for key, value in update.items():  # 遍历 update 字典中的每一个键值对
+                # key 是键，value 是对应的值
+                # 判断条件：
+                # 1. key 在 result 中存在
+                # 2. result[key] 是字典
+                # 3. value 也是字典
                 if key in result and isinstance(result[key], dict) and isinstance(value, dict):
-                    result[key] = deep_merge(result[key], value)
-                else:
-                    result[key] = value
-            return result
+                    # 如果  三个条件都满足，说明两个值都是字典，需要递归合并
+                    result[key] = deep_merge(result[key], value)  # 递归调用自己，合并子字典
+                else:  # 如果不是两个字典，直接覆盖
+                    result[key] = value  # 用 update 中的值覆盖 result 中的值
+            return result  # 返回合并后的字典
 
-        # 将字典转换为 Config 对象
-        config_dict = self.config.model_dump()
-        merged = deep_merge(config_dict, data)
-        self.config = Config(**merged)
+        # ===== 执行合并操作 =====
+        config_dict = self.config.model_dump()  # 将 Config 对象转换为普通字典；model_dump() 是 Pydantic 的方法
+        merged = deep_merge(config_dict, data)  # 调用上面定义的函数，合并两个字典
+        self.config = Config(**merged)  # 将合并后的字典转换回 Config 对象；**merged 是解包操作，把字典的键值对作为参数传递
 
     def _apply_env_overrides(self) -> None:
         """应用环境变量覆盖

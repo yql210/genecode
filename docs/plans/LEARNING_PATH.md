@@ -132,8 +132,7 @@ genecode/
 ### 2.2 权限系统 (2-3 天)
 
 **文件**：
-- `genecode/permission/__init__.py` - 权限引擎
-- `genecode/permission/rules.py` - 规则匹配
+- `genecode/permission/__init__.py` - 权限引擎（包含所有权限相关代码）
 
 **学习内容**：
 - 三种操作：ALLOW、DENY、ASK
