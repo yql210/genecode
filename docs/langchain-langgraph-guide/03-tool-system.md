@@ -1,5 +1,30 @@
 # 03. 工具系统实现
 
+`01 > 02 > [ 03 ] > 04 > 05 > 06 > 07 > 08 > 09`
+
+> *"加一个工具，只加一个 handler"* —— 扩展性来自统一的抽象
+
+---
+
+## 为什么需要工具系统？
+
+**问题**：LLM 是"大脑"，但它的能力受限：
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                   LLM 的能力边界                                 │
+├─────────────────────────────────────────────────────────────────┤
+│  ❌ 无法直接访问文件系统                                        │
+│  ❌ 无法执行系统命令                                            │
+│  ❌ 无法访问网络资源                                            │
+│  ❌ 无法执行代码                                                │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**答案**：工具系统为 LLM 提供"手脚"，让它能够真正地"行动"。
+
+---
+
 ## 目录
 
 - [3.1 工具接口设计](#31-工具接口设计)
@@ -792,6 +817,64 @@ class DatabaseQueryTool(Tool):
 - 注册表模式的优缺点？
 - 如何实现工具的权限控制？
 - 如何设计线程安全的工具系统？
+
+---
+
+## 试一试
+
+### 运行命令
+```sh
+cd genecode
+
+# 运行工具系统测试
+pytest tests/unit/test_tool.py -v
+
+# 测试工具注册
+python -c "
+from genecode.core.tool import get_tool_registry
+
+registry = get_tool_registry()
+print('已注册工具:', registry.list_tools())
+"
+
+# 测试单个工具
+python -c "
+import asyncio
+from genecode.core.tool import get_tool_registry, ToolContext
+
+async def test():
+    registry = get_tool_registry()
+    read_tool = registry.get('read')
+    context = ToolContext(cwd='.', session_id='test')
+
+    result = await read_tool.execute(
+        read_tool.input_schema(file_path='README.md'),
+        context
+    )
+    print('成功:', result.success)
+    print('内容长度:', len(result.data) if result.data else 0)
+
+asyncio.run(test())
+"
+```
+
+### 示例 Prompt
+1. `让 AI 读取 README.md 文件的前 10 行`
+2. `让 AI 使用 glob 工具查找所有 .py 文件`
+3. `让 AI 在文件中搜索特定关键词`
+
+### 预期输出
+```
+已注册工具: ['read', 'write', 'bash', 'glob', 'grep', ...]
+成功: True
+内容长度: 1234
+```
+
+### 验证方法
+- [ ] 工具注册表列出所有内置工具
+- [ ] read 工具能成功读取文件
+- [ ] glob 工具能正确匹配文件模式
+- [ ] grep 工具能搜索文件内容
 
 ---
 

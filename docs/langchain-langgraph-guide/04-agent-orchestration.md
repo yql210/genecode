@@ -1,5 +1,31 @@
 # 04. 代理编排实现
 
+`01 > 02 > 03 > [ 04 ] > 05 > 06 > 07 > 08 > 09`
+
+> *"感知→决策→行动，是智能体的本质"* —— 认知循环构建 AI Agent
+
+---
+
+## 为什么需要 Agent？
+
+**问题**：简单的 LLM 调用无法处理复杂任务：
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                简单 LLM 调用的局限                               │
+├─────────────────────────────────────────────────────────────────┤
+│  用户: "帮我读取 config.yaml 并修改端口"                         │
+│                                                                 │
+│  ❌ 单次调用无法完成：需要读取→分析→修改三步                    │
+│  ❌ 无状态：不记得上一步做了什么                                │
+│  ❌ 无决策：不知道下一步该做什么                                │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**答案**：Agent 通过"感知→决策→行动"的循环，自主完成多步骤任务。
+
+---
+
 ## 目录
 
 - [4.1 Agent 架构设计](#41-agent-架构设计)
@@ -652,6 +678,69 @@ class ExploreAgent(Agent):
 - 如何防止 Agent 无限循环？
 - 状态管理在 Agent 中的作用？
 - 如何实现代理间的协作？
+
+---
+
+## 试一试
+
+### 运行命令
+```sh
+cd genecode
+
+# 运行 Agent 测试
+pytest tests/unit/test_agent.py -v
+
+# 测试 BuildAgent
+python -c "
+import asyncio
+from genecode.core.agent import BuildAgent
+from genecode.session import get_session_manager
+
+async def test():
+    # 创建会话
+    manager = get_session_manager()
+    session = manager.create_session('/tmp/test')
+
+    # 创建 Agent
+    agent = BuildAgent()
+
+    # 运行简单对话
+    async for chunk in agent.run(session.id, '你好'):
+        if chunk.type == 'text':
+            print(chunk.content, end='')
+
+asyncio.run(test())
+"
+
+# 测试 AgentFactory
+python -c "
+from genecode.core.agent import AgentFactory
+
+factory = AgentFactory()
+print('可用代理:', list(factory._agents.keys()))
+
+agent = factory.create('build')
+print('创建的代理:', agent.config.name)
+"
+```
+
+### 示例 Prompt
+1. `让 Agent 列出当前目录的文件结构`
+2. `让 Agent 创建一个简单的 Python 脚本并运行它`
+3. `让 Agent 解释自己的执行流程（使用了哪些工具）`
+
+### 预期输出
+```
+可用代理: ['build']
+创建的代理: build
+你好！我是 GeneCode 的 AI 编程助手...
+```
+
+### 验证方法
+- [ ] AgentFactory 能正确创建代理
+- [ ] BuildAgent 能处理用户消息
+- [ ] 流式输出正常工作
+- [ ] 工具调用正确触发
 
 ---
 

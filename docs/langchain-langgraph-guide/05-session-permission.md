@@ -1,5 +1,37 @@
 # 05. 会话与权限管理
 
+`01 > 02 > 03 > 04 > [ 05 ] > 06 > 07 > 08 > 09`
+
+> *"对话需要记忆，操作需要约束"* —— 状态管理与安全控制并重
+
+---
+
+## 为什么需要会话与权限管理？
+
+**问题**：无状态、无约束的 AI Agent 存在两大隐患：
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│  问题 1: 无会话状态                                            │
+├─────────────────────────────────────────────────────────────────┤
+│  用户: "帮我写一个函数"                                         │
+│  AI: 写了 function foo() {}                                     │
+│  用户: "改个名字"                                               │
+│  AI: 写了什么名字？（不知道上下文）                              │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│  问题 2: 无权限约束                                            │
+├─────────────────────────────────────────────────────────────────┤
+│  用户: "删除所有文件"                                           │
+│  AI: [执行 rm -rf /]  ← 灾难性后果！                           │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**答案**：会话管理维护对话历史，权限引擎控制危险操作。
+
+---
+
 ## 目录
 
 - [5.1 会话管理](#51-会话管理)
@@ -1278,6 +1310,69 @@ commands = [
 - `genecode/session/advanced.py` - 会话回滚和分叉
 - `genecode/session/share.py` - 会话分享管理
 - `genecode/storage/share_db.py` - SQLite 持久化
+
+---
+
+## 试一试
+
+### 运行命令
+```sh
+cd genecode
+
+# 运行会话和权限测试
+pytest tests/unit/test_session.py tests/unit/test_permission.py -v
+
+# 测试会话管理
+python -c "
+from genecode.session import get_session_manager, Message
+
+# 创建会话
+manager = get_session_manager()
+session = manager.create_session('/tmp/test')
+print(f'会话 ID: {session.id}')
+
+# 添加消息
+session.add_message(Message(role='user', content='你好'))
+session.add_message(Message(role='assistant', content='你好！'))
+print(f'消息数: {len(session.messages)}')
+"
+
+# 测试权限引擎
+python -c "
+from genecode.permission import PermissionEngine, PermissionAction
+
+engine = PermissionEngine()
+engine.add_rules_from_config({
+    'bash': 'ask',
+    'write': {'patterns': {'*.env': 'ask', '*': 'allow'}}
+})
+
+# 检查权限
+print('git status:', engine.check('bash', 'git status'))
+print('write .env:', engine.check('write', '.env'))
+print('write test.py:', engine.check('write', 'test.py'))
+"
+```
+
+### 示例 Prompt
+1. `让 AI 尝试写入 .env 文件，观察权限提示`
+2. `让 AI 执行 git status，观察是否需要确认`
+3. `连续发送多条消息，验证会话历史保持`
+
+### 预期输出
+```
+会话 ID: abc-123-def
+消息数: 2
+git status: PermissionAction.ASK
+write .env: PermissionAction.ASK
+write test.py: PermissionAction.ALLOW
+```
+
+### 验证方法
+- [ ] 会话能正确创建和管理
+- [ ] 消息历史正确保存
+- [ ] 权限引擎正确匹配规则
+- [ ] 敏感文件 (.env) 需要 ASK
 
 ---
 

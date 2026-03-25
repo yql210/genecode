@@ -1,6 +1,29 @@
-# Phase 6: 高级功能集成
+# 09. 高级功能集成
 
-> 本章节介绍 GeneCode Phase 6 实现的高级功能：LSP/MCP 集成、PTY 支持、会话高级功能等。
+`01 > 02 > 03 > 04 > 05 > 06 > 07 > 08 > [ 09 ]`
+
+> *"协议标准化是集成的基石"* —— LSP/MCP/PTY 让 Agent 能力无限扩展
+
+---
+
+## 为什么需要高级扩展？
+
+**问题**：基础 Agent 能力有限，无法满足复杂开发场景：
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                   基础 Agent 的局限                              │
+├─────────────────────────────────────────────────────────────────┤
+│  ❌ 无代码智能：不知道函数定义、类型错误                          │
+│  ❌ 无外部工具：无法调用专业工具（如文件系统 MCP）                 │
+│  ❌ 无交互式命令：vim、git rebase -i 等无法执行                   │
+│  ❌ 会话无限增长：Token 消耗越来越大                              │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**答案**：通过协议标准化（LSP/MCP）和系统级集成（PTY），让 Agent 获得专业能力。
+
+---
 
 ## 学习目标
 
@@ -773,6 +796,64 @@ Phase 6 涉及的关键技术：
 2. **实现 SSE 传输**：为 MCP 添加 SSETransport
 3. **优化压缩算法**：实现 token_count 压缩策略
 4. **添加会话导入/导出**：支持会话的 JSON 格式导入导出
+
+---
+
+## 试一试
+
+### 运行命令
+```sh
+cd genecode
+
+# 运行扩展测试
+pytest tests/extensions/ -v
+
+# 测试 LSP 集成
+python -c "
+import asyncio
+from genecode.extensions.lsp import get_lsp_manager
+
+async def test():
+    manager = get_lsp_manager()
+    # 获取 Python LSP 客户端
+    client = await manager.get_client('/tmp/test.py')
+    print('LSP 客户端:', type(client).__name__)
+
+asyncio.run(test())
+"
+
+# 测试会话压缩
+python -c "
+from genecode.session import Session, Message
+from genecode.session.compactor import SessionCompactor
+
+# 创建有大量消息的会话
+session = Session(project_path='/tmp')
+for i in range(60):
+    session.add_message(Message(role='user', content=f'消息 {i}'))
+
+print(f'压缩前消息数: {len(session.messages)}')
+# 压缩后会变成 1 条摘要 + 50 条最近消息
+"
+```
+
+### 示例 Prompt
+1. `让 AI 使用 LSP 检查代码中的类型错误`
+2. `创建一个长对话（50+ 轮），观察会话压缩是否生效`
+3. `测试 PTY 模式运行 vim 或 htop`
+
+### 预期输出
+```
+LSP 客户端: PythonLSPClient
+压缩前消息数: 60
+压缩后消息数: 51  # 1 条摘要 + 50 条最近
+```
+
+### 验证方法
+- [ ] LSP 客户端能正确创建
+- [ ] 代码诊断功能正常
+- [ ] 会话压缩算法正确工作
+- [ ] PTY 会话能运行交互式命令
 
 ---
 

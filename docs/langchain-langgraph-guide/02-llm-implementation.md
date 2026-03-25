@@ -1,5 +1,31 @@
 # 02. LLM 抽象层实现
 
+`01 > [ 02 ] > 03 > 04 > 05 > 06 > 07 > 08 > 09`
+
+> *"抽象是应对多云的武器"* —— 一套接口，多厂商切换
+
+---
+
+## 为什么需要 LLM 抽象层？
+
+**问题**：不同厂商的 API 格式不统一，切换成本高：
+
+```python
+# Anthropic API
+import anthropic
+client = anthropic.Anthropic(api_key="...")
+response = client.messages.create(model="...", messages=...)
+
+# OpenAI API
+import openai
+client = openai.OpenAI(api_key="...")
+response = client.chat.completions.create(...)
+```
+
+**答案**：通过抽象基类 + 工厂模式，实现"配置切换，代码不变"。
+
+---
+
 ## 目录
 
 - [2.1 LLM 提供商抽象](#21-llm-提供商抽象)
@@ -452,6 +478,52 @@ async def generate(...) -> AsyncIterator[Chunk]:
 - 流式响应的实现方式
 - 工具调用的完整流程
 - 如何设计支持多厂商的架构
+
+---
+
+## 试一试
+
+### 运行命令
+```sh
+cd genecode
+
+# 运行 LLM 提供商测试
+pytest tests/unit/test_llm_provider.py -v
+
+# 测试流式响应
+python -c "
+import asyncio
+from genecode.core.llm import AnthropicProvider, LLMProviderFactory
+
+async def test():
+    # 使用工厂创建提供商
+    factory = LLMProviderFactory()
+    provider = factory.create('anthropic', {'api_key': 'your-key', 'model': 'claude-sonnet-4'})
+
+    # 流式生成
+    async for chunk in provider.generate([], []):
+        print(chunk.content, end='', flush=True)
+
+asyncio.run(test())
+"
+```
+
+### 示例 Prompt
+1. `测试流式输出：让 AI 从 1 数到 10，观察输出是否逐字显示`
+2. `测试工具调用：问 AI "当前目录有哪些文件？" 观察是否调用 bash 工具`
+3. `测试多轮对话：先问 "你好"，然后问 "我刚才说了什么" 验证上下文保持`
+
+### 预期输出
+```
+tests/unit/test_llm_provider.py::test_anthropic_provider PASSED
+tests/unit/test_llm_provider.py::test_streaming PASSED
+tests/unit/test_llm_provider.py::test_tool_calling PASSED
+```
+
+### 验证方法
+- [ ] 测试全部通过
+- [ ] 流式输出能看到逐字显示效果
+- [ ] 工具调用能正确触发并返回结果
 
 ---
 
