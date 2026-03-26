@@ -376,7 +376,7 @@ class Agent(ABC):
         # Step 3 & 4: 调用 LLM 并处理响应（支持多轮工具调用）
         # 【技术点】多轮对话循环
         # LLM 可能需要调用多个工具，每次工具调用后需要将结果送回给 LLM
-        max_iterations = 10  # 防止无限循环
+        max_iterations = 20  # 防止无限循环
         iteration = 0
 
         while iteration < max_iterations:
@@ -1052,7 +1052,7 @@ class GraphAgent(Agent):
 
         # 运行 LangGraph
         result = await run_agent_graph(
-            message=user_message, session_id=session_id, max_iterations=10
+            message=user_message, session_id=session_id, max_iterations=20
         )
 
         # 流式返回结果（模拟）

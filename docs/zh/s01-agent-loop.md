@@ -65,7 +65,7 @@ async def _run_llm(self, session: Session, messages: List[LLMessage]) -> AsyncIt
     provider = self._create_llm_provider()
     tools = self._get_tools()
 
-    max_iterations = 10  # 防止无限循环
+    max_iterations = 20  # 防止无限循环
     iteration = 0
 
     while iteration < max_iterations:
